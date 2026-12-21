@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The dashboard now matches the website: light by default with an ink-blue
+  dark mode, the notebook mark as favicon, and plain wording in place of
+  claims the product does not back.
+
+### Fixed
+- The dashboard broke below tablet width. The sidebar now becomes a tab row,
+  the graph scrolls in its own box and phone toasts no longer cover buttons.
+- Checkpoint nodes in the graph read "0 lines".
+
 ## v0.3.0 — 2026-12-22
 
 Findings from a full hands-on audit: data loss, two dashboard security holes,
