@@ -1,17 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-- The dashboard now matches the website: light by default with an ink-blue
-  dark mode, the notebook mark as favicon, and plain wording in place of
-  claims the product does not back.
-
-### Fixed
-- The dashboard broke below tablet width. The sidebar now becomes a tab row,
-  the graph scrolls in its own box and phone toasts no longer cover buttons.
-- Checkpoint nodes in the graph read "0 lines".
-
 ## v0.3.0 — 2026-12-22
 
 Findings from a full hands-on audit: data loss, two dashboard security holes,
@@ -49,10 +37,15 @@ and a resume command that did not do what it claimed.
   blank checkpoint labels, `vv` version, lint fix allowed over GET.
 - Windows: atomic rename retries; the test suite no longer writes to the real
   project registry.
+- The dashboard broke below tablet width. The sidebar now becomes a tab row,
+  the graph scrolls in its own box and phone toasts no longer cover buttons.
+- Checkpoint nodes in the graph read "0 lines".
 
 ### Changed
 - New website at https://ctxbank.hamzicodes.me and no more old branding.
 - README claims corrected (no rollback, no fixed 72-byte reply).
+- The dashboard matches the website: light by default with an ink-blue dark
+  mode, the notebook favicon and plain wording.
 
 ## v0.2.1 — 2026-11-14
 
