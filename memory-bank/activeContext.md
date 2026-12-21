@@ -1,17 +1,16 @@
-# Active Context — prompt_sync_engine_and_dropdown_fix
+# Active Context — v0.3.0 audit and website remake (2026-12-22)
 
 ## Focus
-Implemented the Prompt Sync Engine (automated pre-sync snapshots, AST code reconnaissance, structured AI directive prompt compilation, persistent sync counter ledger, and quality verification) and resolved the Project Selector dropdown modal hierarchy.
+v0.3.0 fixes (data safety, MCP protocol, dashboard security) and the new website in `website/` are on main.
 
 ## Recent (last 3 checkpoints)
-- Prompt Sync Engine (`internal/sync/`): Automatic pre-sync snapshot capture, brownfield AST reconnaissance, AI directive compilation to `.context/prompts/agent_sync_prompt.md`, sync ledger persistence, and quality verification.
-- CLI & Web API Integration: Added `ctx prompt-sync [--verify|--status]` commands and REST endpoints (`/api/prompt-sync`, `/api/prompt-sync/status`, `/api/prompt-sync/verify`).
-- Web UI & Dropdown Fix: Fixed modal HTML nesting bug so the Project Selector dropdown (`📁 CTXbank ▾`) opens cleanly, added header Prompt Sync button with real-time spin animation and counter badge, and integrated interactive prompt modal with 1-click clipboard copy.
+- Audit fixes: bank write lock, init backup, audit keeps hand text, MCP handshake, ingest whitelist, HTML escaping in dashboard.
+- Website rebuilt as one page with a notebook centrepiece; checked at 1280x720, 1366x768, 1440x900, 1920x1080 and 390x844.
 
 ## Next steps
-1. Restart `ctx ui` dev server to bind newly compiled `/api/prompt-sync` Go REST handlers.
-2. Provide generated directive prompts to coding agents when tapping into fresh brownfield repositories.
-3. Track and verify agent-populated memory banks with `ctx prompt-sync --verify`.
+1. Decide whether to tag v0.3.0 (latest GitHub release is still v0.2.1).
+2. Run scripts/e2e-verify.sh and install.sh on Linux.
+3. Roadmap: restore from checkpoint; rebuild the VS Code .vsix (prebuilt is 0.1.0).
 
 ## Open decisions
-- None. All unit and API tests pass; static binary is verified at 11.33 MB (< 15MB limit).
+- Release tag for v0.3.0.
