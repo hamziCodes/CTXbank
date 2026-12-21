@@ -11,9 +11,8 @@ v0.3.0 fixes (data safety, MCP protocol, dashboard security) and the new website
 - `internal/ui/web` now matches the website; checked at 1280x720, 768x800 and 390x844, light and dark. Rebuild `ctx` to see it (assets are embedded).
 
 ## Next steps
-1. Decide whether to tag v0.3.0 (latest GitHub release is still v0.2.1).
-2. Run scripts/e2e-verify.sh and install.sh on Linux.
-3. Roadmap: restore from checkpoint; rebuild the VS Code .vsix (prebuilt is 0.1.0).
+1. Run scripts/e2e-verify.sh and install.sh on Linux.
+2. Roadmap: restore from checkpoint; rebuild the VS Code .vsix (prebuilt is 0.1.0).
 
 ## Open decisions
-- Release tag for v0.3.0.
+- None. v0.3.0 is tagged and released (2026-12-22).

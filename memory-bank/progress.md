@@ -29,4 +29,4 @@
   - [x] Phase 12: Prompt Sync Engine (`internal/sync`, `ctx prompt-sync`, safety checkpoints, audit directives)
   - [x] Phase 13: Web UI Project Dropdown Fix & Real-time Prompt Sync Modal
 - [x] M8: v0.3.0 audit fixes and website remake
-  - [ ] Tag and publish the v0.3.0 release
+  - [x] Tag and publish the v0.3.0 release
