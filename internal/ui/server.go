@@ -81,7 +81,7 @@ func NewServer(repoDir string, port int) (*Server, error) {
 	}, nil
 }
 
-// withCORS allows the hosted site (e.g. ctxbank.vertexdevstudio.tech) to
+// withCORS allows the hosted site (e.g. ctxbank.hamzicodes.me) to
 // probe the local dashboard from its Connect page. Auth still rests on the
 // project token — CORS alone grants nothing, since every /api/* call
 // without a valid token answers 401.
@@ -152,10 +152,11 @@ func (s *Server) Start(openBrowser bool) error {
 	mux.HandleFunc("/api/prompt-sync/status", api(s.handlePromptSyncStatus))
 	mux.HandleFunc("/api/prompt-sync/verify", api(s.handlePromptSyncVerify))
 
-	// Static Web Assets: Prefer local disk in dev mode for hot reload; fallback to embedded in release
+	// Static Web Assets are embedded. Serving from the repository is opt-in (CTX_UI_DEV=1,
+	// for CTXbank development): any cloned repo could otherwise supply the dashboard code.
 	var fileSystem http.FileSystem
 	localWebDir := filepath.Join(s.RepoDir, "internal", "ui", "web")
-	if fi, err := os.Stat(localWebDir); err == nil && fi.IsDir() {
+	if fi, err := os.Stat(localWebDir); err == nil && fi.IsDir() && os.Getenv("CTX_UI_DEV") == "1" {
 		fileSystem = http.Dir(localWebDir)
 	} else {
 		subFS, err := fs.Sub(embeddedFiles, "web")
@@ -187,7 +188,7 @@ func (s *Server) Start(openBrowser bool) error {
 	fmt.Printf("\n[+] CTXbank dashboard live at %s\n", url)
 	fmt.Println("    Project token is required for all API access (embedded in the URL above).")
 	fmt.Println("    Keep it private — it grants read/write access to this project's memory bank.")
-	fmt.Println("    Or connect via the hosted site: https://ctxbank.vertexdevstudio.tech/#connect")
+	fmt.Println("    Or connect via the hosted site: https://ctxbank.hamzicodes.me/#connect")
 	fmt.Println("    Press Ctrl+C to stop the dashboard server.")
 
 	if openBrowser {
@@ -219,19 +220,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if data, err := os.ReadFile(activePath); err == nil {
 		lines := strings.Split(string(data), "\n")
 		lineCount = len(lines)
-		inFocus := false
-		for _, l := range lines {
-			trimmed := strings.TrimSpace(l)
-			if strings.HasPrefix(trimmed, "## Focus") {
-				inFocus = true
-				continue
-			} else if strings.HasPrefix(trimmed, "## ") {
-				inFocus = false
-			}
-			if inFocus && trimmed != "" && !strings.HasPrefix(trimmed, "#") {
-				activeFocus = trimmed
-				break
-			}
+		if f := core.Section(string(data), "Focus"); f != "" {
+			activeFocus = strings.SplitN(f, "\n", 2)[0]
 		}
 	}
 
@@ -272,12 +262,12 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 
 	var results []FileDetail
 	if err != nil || manifest == nil {
-		// If manifest doesn't exist yet, return empty list gracefully
-		respondJSON(w, http.StatusOK, results)
-		return
+		manifest = types.NewManifest()
 	}
 
-	for name, meta := range manifest.Files {
+	// List the files on disk: a fresh clone has no manifest yet.
+	for _, name := range core.BankFiles {
+		meta := manifest.Files[name]
 		filePath := filepath.Join(bankDir, name)
 		data, err := os.ReadFile(filePath)
 		if err != nil {
@@ -290,8 +280,8 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 			Volatility:   string(meta.Volatility),
 			LineCount:    len(lines),
 			Lines:        len(lines),
-			ByteSize:     meta.Bytes,
-			Bytes:        meta.Bytes,
+			ByteSize:     int64(len(data)),
+			Bytes:        int64(len(data)),
 			Content:      string(data),
 			BudgetStatus: getBudgetStatus(len(lines)),
 		})
@@ -356,7 +346,9 @@ func (s *Server) handleFileSave(w http.ResponseWriter, r *http.Request) {
 
 	_, bankDir := s.getPaths()
 	targetPath := filepath.Join(bankDir, cleanName)
-	if err := core.WriteAtomic(targetPath, []byte(req.Content), 0644); err != nil {
+	if err := core.WithLock(bankDir, func() error {
+		return core.WriteAtomic(targetPath, []byte(req.Content), 0644)
+	}); err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -419,10 +411,10 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 
 	// Add recent checkpoints to the tree
 	ckptIDs, _ := checkpoint.ListSnapshots(bankDir)
-	for i, id := range ckptIDs {
-		if i >= 5 {
-			break
-		}
+	if len(ckptIDs) > 5 {
+		ckptIDs = ckptIDs[len(ckptIDs)-5:]
+	}
+	for _, id := range ckptIDs {
 		nodes = append(nodes, Node{
 			ID:       id,
 			Label:    id,
@@ -500,7 +492,8 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLint(w http.ResponseWriter, r *http.Request) {
 	_, bankDir := s.getPaths()
-	fix := r.URL.Query().Get("fix") == "true"
+	// Fixing rewrites files, so a plain GET never does it.
+	fix := r.Method == http.MethodPost && r.URL.Query().Get("fix") == "true"
 	res, err := linter.LintMemoryBank(bankDir, fix)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
@@ -581,13 +574,14 @@ func (s *Server) handleIngestCommit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	repoDir, bankDir := s.getPaths()
-	// Write temporary dummy source if not present
-	if _, err := os.Stat(prop.SourceFile); os.IsNotExist(err) {
-		tempSrc := filepath.Join(repoDir, "research", "inbox", "web_upload.md")
-		_ = os.MkdirAll(filepath.Dir(tempSrc), 0755)
-		_ = os.WriteFile(tempSrc, []byte(prop.ProposedDiff), 0644)
-		prop.SourceFile = tempSrc
+	// The client's source path is never trusted (it would be copied into the
+	// repository): archive the submitted text instead.
+	tempSrc := filepath.Join(repoDir, "research", "inbox", "web_upload.md")
+	if err := core.WriteAtomic(tempSrc, []byte(prop.ProposedDiff), 0644); err != nil {
+		respondError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
+	prop.SourceFile = tempSrc
 
 	if err := ingest.CommitIngestion(bankDir, repoDir, &prop); err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())

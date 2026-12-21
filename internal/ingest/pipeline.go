@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -198,6 +199,15 @@ func PrepareIngestion(bankDir, sourcePath string) (*IngestionProposal, error) {
 // file under research/archive/. The original is left in place: ingestion
 // must never delete or move the user's only copy of a note.
 func CommitIngestion(bankDir, repoDir string, prop *IngestionProposal) error {
+	if !slices.Contains(core.BankFiles, prop.TargetFile) {
+		return fmt.Errorf("refusing to write %q: not a memory bank file", prop.TargetFile)
+	}
+	return core.WithLock(bankDir, func() error {
+		return commitLocked(bankDir, repoDir, prop)
+	})
+}
+
+func commitLocked(bankDir, repoDir string, prop *IngestionProposal) error {
 	targetPath := filepath.Join(bankDir, prop.TargetFile)
 	existing, _ := os.ReadFile(targetPath)
 

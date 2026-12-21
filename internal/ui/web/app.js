@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const footerProject = document.getElementById('footer-project');
       if (footerProject) footerProject.textContent = data.repo_dir || '';
       const footerVersion = document.getElementById('footer-version');
-      if (footerVersion && data.ctx_version) footerVersion.textContent = 'ctx v' + data.ctx_version;
+      if (footerVersion && data.ctx_version) footerVersion.textContent = 'ctx ' + String(data.ctx_version).replace(/^v?/, 'v');
 
       const branchNameEl = document.getElementById('branch-name');
       if (branchNameEl) branchNameEl.textContent = data.branch || 'main';
@@ -647,7 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
         row.innerHTML = `
           <div>
             <div class="ckpt-id">${c.id || c.ID}</div>
-            <div class="ckpt-message">${c.focus || c.Focus || c.message || 'Snapshot save point'}</div>
+            <div class="ckpt-message">${c.active_focus || (c.manual_edits && c.manual_edits[0]) || 'Snapshot save point'}</div>
           </div>
           <div class="ckpt-date">${c.timestamp || c.Created || 'Recently'}</div>
         `;
