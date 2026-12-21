@@ -10,7 +10,9 @@ import (
 
 func withTempHome(t *testing.T) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	// os.UserHomeDir caches on some platforms only after first call; on
 	// linux it reads $HOME every time, which t.Setenv controls.
 }

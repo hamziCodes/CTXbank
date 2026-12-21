@@ -33,7 +33,7 @@ func ScanWorkspaces(rootPath string, maxDepth int) ([]ProjectSummary, error) {
 
 		if info.IsDir() {
 			name := info.Name()
-			if name == ".git" || name == "node_modules" || name == "vendor" || name == "bin" {
+			if name == ".git" || name == "node_modules" || name == "vendor" || name == "bin" || name == ".venv" || name == "venv" || name == "target" || name == ".next" {
 				return filepath.SkipDir
 			}
 
@@ -82,20 +82,8 @@ func inspectProject(repoPath string) ProjectSummary {
 		idleDays = int(time.Since(info.ModTime()).Hours() / 24)
 
 		if data, err := os.ReadFile(activeContextPath); err == nil {
-			lines := strings.Split(string(data), "\n")
-			inFocus := false
-			for _, l := range lines {
-				trimmed := strings.TrimSpace(l)
-				if strings.HasPrefix(trimmed, "## Focus") {
-					inFocus = true
-					continue
-				} else if strings.HasPrefix(trimmed, "## ") {
-					inFocus = false
-				}
-				if inFocus && trimmed != "" && !strings.HasPrefix(trimmed, "#") {
-					activeFocus = trimmed
-					break
-				}
+			if f := core.Section(string(data), "Focus"); f != "" {
+				activeFocus = strings.SplitN(f, "\n", 2)[0]
 			}
 		}
 	}

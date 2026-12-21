@@ -44,9 +44,15 @@ func LintMemoryBank(bankDir string, autoFix bool) (*LintResult, error) {
 			if autoFix {
 				// Auto-fix: trim older recent bullets
 				trimmed := trimOlderBullets(content, MaxActiveContextLines)
-				_ = core.WriteAtomic(activePath, []byte(trimmed), 0644)
-				_ = core.UpdateFileMeta(bankDir, "activeContext.md", "")
-				res.Warnings = append(res.Warnings, "Auto-fixed activeContext.md by pruning older recent checkpoints.")
+				if trimmed != content {
+					_ = core.WriteAtomic(activePath, []byte(trimmed), 0644)
+					_ = core.UpdateFileMeta(bankDir, "activeContext.md", "")
+					res.Warnings = append(res.Warnings, "Pruned older recent checkpoints from activeContext.md.")
+					content = trimmed
+				}
+				if n := len(strings.Split(content, "\n")); n > MaxActiveContextLines {
+					res.Warnings = append(res.Warnings, fmt.Sprintf("activeContext.md is still %d lines: auto-fix only prunes old checkpoint bullets, shorten the rest by hand.", n))
+				}
 			}
 		}
 
@@ -77,7 +83,7 @@ func LintMemoryBank(bankDir string, autoFix bool) (*LintResult, error) {
 			fullPath := filepath.Join(bankDir, filename)
 			if actualHash, actualBytes, err := core.ComputeFileHash(fullPath); err == nil {
 				if actualHash != meta.SHA256 {
-					res.Warnings = append(res.Warnings, fmt.Sprintf("Manifest drift: %s has unrecorded modifications (recorded hash %s vs actual %s)", filename, meta.SHA256[:8], actualHash[:8]))
+					res.Warnings = append(res.Warnings, fmt.Sprintf("Manifest drift: %s has unrecorded modifications (recorded hash %s vs actual %s)", filename, shortHash(meta.SHA256), shortHash(actualHash)))
 					if autoFix {
 						_ = core.UpdateFileMeta(bankDir, filename, meta.LastCheckpoint)
 					}
@@ -121,4 +127,11 @@ func trimOlderBullets(content string, maxLines int) string {
 	}
 
 	return strings.Join(result, "\n")
+}
+
+func shortHash(h string) string {
+	if len(h) > 8 {
+		return h[:8]
+	}
+	return h
 }

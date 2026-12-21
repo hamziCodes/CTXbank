@@ -24,6 +24,12 @@ var IgnoredDirectories = map[string]bool{
 	"build":        true,
 	".context":     true,
 	".gemini":      true,
+	".venv":        true,
+	"venv":         true,
+	"__pycache__":  true,
+	"target":       true,
+	"out":          true,
+	".next":        true,
 }
 
 // ScanStructuralHeuristics identifies architectural layers and component relationships.

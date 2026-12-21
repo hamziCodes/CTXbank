@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -93,12 +94,8 @@ func GenerateSyncPrompt(repoDir, bankDir string) (*SyncPromptResult, error) {
 
 	// 2. Automated Safety Pre-Sync Checkpoint
 	ckptID := "none"
-	focus := "Pre-Prompt-Sync Snapshot: Automated safety backup before AI agent populates memory bank"
-	nextSteps := []string{
-		"Provide generated prompt to AI coding agent (Cursor, Claude Code, Antigravity)",
-		"Verify memory bank updates via 'ctx prompt-sync --verify' or Web UI",
-	}
-	ckpt, err := checkpoint.CreateSnapshot(bankDir, repoDir, focus, nextSteps, nil)
+	// No focus and no next steps: the safety snapshot must not replace the user's.
+	ckpt, err := checkpoint.CreateSnapshot(bankDir, repoDir, "", nil, []string{"Safety snapshot before prompt-sync"})
 	if err == nil && ckpt != nil {
 		ckptID = ckpt.ID
 	}
@@ -202,7 +199,6 @@ func VerifySyncCompletion(bankDir string) (*VerificationResult, error) {
 			"Generic framework template",
 			"Replace this with your project details",
 			"<!-- TODO",
-			"TODO:",
 		}
 		for _, phrase := range genericPhrases {
 			if strings.Contains(content, phrase) {
@@ -267,8 +263,13 @@ func compileAgentPrompt(projectName, repoDir, branch, headHash, headMsg string, 
 				}
 				if len(m.Scripts) > 0 {
 					sb.WriteString("  - Commands:\n")
-					for k, v := range m.Scripts {
-						sb.WriteString(fmt.Sprintf("    - `%s`: `%s`\n", k, v))
+					keys := make([]string, 0, len(m.Scripts))
+					for k := range m.Scripts {
+						keys = append(keys, k)
+					}
+					sort.Strings(keys)
+					for _, k := range keys {
+						sb.WriteString(fmt.Sprintf("    - `%s`: `%s`\n", k, m.Scripts[k]))
 					}
 				}
 			}

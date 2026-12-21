@@ -23,13 +23,22 @@ type StatusCardData struct {
 func RenderStatusCard(data StatusCardData) string {
 	box := GetBox()
 
-	headerText := fmt.Sprintf(" %s · %s ", data.ProjectName, data.Branch)
-	totalWidth := 65
-	rightDashes := totalWidth - len(headerText) - len(box.TopLeft) - len(box.TopRight)
-	if rightDashes < 2 {
-		rightDashes = 2
+	// Widths are counted in runes so multi-byte text does not skew the box.
+	const inner = 61
+	row := func(s string) string {
+		r := []rune(s)
+		if len(r) > inner {
+			s = string(r[:inner-3]) + "..."
+			r = []rune(s)
+		}
+		return box.Vertical + s + strings.Repeat(" ", inner-len(r)) + box.Vertical
 	}
-	topBorder := fmt.Sprintf("%s%s%s%s", box.TopLeft, headerText, strings.Repeat(box.Horizontal, rightDashes), box.TopRight)
+
+	header := []rune(fmt.Sprintf(" %s · %s ", data.ProjectName, data.Branch))
+	if len(header) > inner-2 {
+		header = append(header[:inner-6], []rune("... ")...)
+	}
+	topBorder := box.TopLeft + string(header) + strings.Repeat(box.Horizontal, inner-len(header)) + box.TopRight
 
 	// Line 1: indicators
 	var dirtyBadge string
@@ -50,31 +59,10 @@ func RenderStatusCard(data StatusCardData) string {
 		}
 	}
 
-	metricLine := fmt.Sprintf(" %s   ⏱ %s", dirtyBadge, idleStr)
-	metricPadding := totalWidth - len(metricLine) - 3
-	if metricPadding < 0 {
-		metricPadding = 0
-	}
-	line1 := fmt.Sprintf("%s%s%s %s", box.Vertical, metricLine, strings.Repeat(" ", metricPadding), box.Vertical)
-
-	// Line 2: Focus
-	focusLine := fmt.Sprintf(" Focus: %s", data.Focus)
-	focusPadding := totalWidth - len(focusLine) - 3
-	if focusPadding < 0 {
-		focusPadding = 0
-	}
-	line2 := fmt.Sprintf("%s%s%s %s", box.Vertical, focusLine, strings.Repeat(" ", focusPadding), box.Vertical)
-
-	// Line 3: Next
-	nextLine := fmt.Sprintf(" Next:  %s", data.NextStep)
-	nextPadding := totalWidth - len(nextLine) - 3
-	if nextPadding < 0 {
-		nextPadding = 0
-	}
-	line3 := fmt.Sprintf("%s%s%s %s", box.Vertical, nextLine, strings.Repeat(" ", nextPadding), box.Vertical)
-
-	// Bottom border
-	bottomBorder := fmt.Sprintf("%s%s%s", box.BottomLeft, strings.Repeat(box.Horizontal, totalWidth-4), box.BottomRight)
+	line1 := row(fmt.Sprintf(" %s   %s", dirtyBadge, idleStr))
+	line2 := row(" Focus: " + data.Focus)
+	line3 := row(" Next:  " + data.NextStep)
+	bottomBorder := box.BottomLeft + strings.Repeat(box.Horizontal, inner) + box.BottomRight
 
 	return strings.Join([]string{topBorder, line1, line2, line3, bottomBorder}, "\n")
 }
