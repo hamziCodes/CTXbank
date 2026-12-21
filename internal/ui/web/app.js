@@ -96,7 +96,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnTheme.addEventListener('click', () => {
       const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem('ctx_theme', isDark ? 'dark' : 'light');
-      if (currentView === 'graph-view') loadGraph();
     });
   }
 
@@ -228,8 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const svg = document.getElementById('graph-svg');
     if (!svg) return;
     svg.innerHTML = '';
-    const width = svg.clientWidth || 700;
-    const height = svg.clientHeight || 520;
+    svg.setAttribute('viewBox', '0 0 720 560');
 
     if (!nodes || nodes.length === 0) {
       svg.innerHTML = `
@@ -239,32 +237,21 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Node positioning layout
+    // Fixed drawing space; CSS scales it, so nodes never collide on resize.
     const coords = {
-      projectbrief:   { x: width * 0.16, y: height * 0.25 },
-      productContext: { x: width * 0.48, y: height * 0.18 },
-      systemPatterns: { x: width * 0.16, y: height * 0.65 },
-      techContext:    { x: width * 0.48, y: height * 0.78 },
-      activeContext:  { x: width * 0.50, y: height * 0.48 },
-      progress:       { x: width * 0.82, y: height * 0.32 },
-      decisionLog:    { x: width * 0.82, y: height * 0.68 },
+      projectbrief:   { x: 100, y: 70 },
+      productContext: { x: 360, y: 70 },
+      progress:       { x: 620, y: 120 },
+      activeContext:  { x: 360, y: 220 },
+      systemPatterns: { x: 100, y: 320 },
+      decisionLog:    { x: 620, y: 320 },
+      techContext:    { x: 360, y: 380 },
     };
 
-    let ckptOffset = 0;
-    nodes.forEach(n => {
-      const nid = n.id || n.ID;
-      if (n.type === 'checkpoint') {
-        coords[nid] = { x: width * 0.65 + (ckptOffset * 35), y: height * 0.88 };
-        ckptOffset++;
-      }
+    // Up to five recent checkpoints sit in their own row.
+    nodes.filter(n => n.type === 'checkpoint').forEach((n, i) => {
+      coords[n.id || n.ID] = { x: 76 + i * 142, y: 500 };
     });
-
-    const isDark = document.documentElement.classList.contains('dark');
-    const edgeColor = isDark ? '#453723' : '#e8d8ba';
-    const textColor = isDark ? '#fff6e5' : '#1c1408';
-    const subTextColor = isDark ? '#a08c64' : '#6b5b45';
-    const rectFill = isDark ? '#221b10' : '#fffbf2';
-    const rectStroke = isDark ? '#453723' : '#e8d8ba';
 
     // Render Edges
     edges.forEach(edge => {
@@ -279,7 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
       line.setAttribute('y1', src.y);
       line.setAttribute('x2', tgt.x);
       line.setAttribute('y2', tgt.y);
-      line.setAttribute('stroke', edgeColor);
+      line.style.stroke = 'var(--rule)';
       line.setAttribute('stroke-width', '1.75');
       line.setAttribute('stroke-dasharray', '5 3');
       svg.appendChild(line);
@@ -290,41 +277,42 @@ document.addEventListener('DOMContentLoaded', () => {
       const nodeId = node.id || node.ID;
       const nodeName = node.name || node.Name || node.label || node.Label || nodeId;
       const nodeLines = (node.lines !== undefined) ? node.lines : node.Lines;
-      const pos = coords[nodeId] || { x: width * 0.5, y: height * 0.5 };
+      const pos = coords[nodeId] || { x: 360, y: 280 };
+      const isCkpt = node.type === 'checkpoint';
+      const boxWidth = isCkpt ? 134 : 150;
 
       const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       group.setAttribute('class', 'node-group');
-      group.setAttribute('transform', `translate(${pos.x - 75}, ${pos.y - 26})`);
+      group.setAttribute('transform', `translate(${pos.x - boxWidth / 2}, ${pos.y - 26})`);
 
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      rect.setAttribute('width', '150');
+      rect.setAttribute('width', boxWidth);
       rect.setAttribute('height', '52');
-      rect.setAttribute('rx', '10');
-      rect.setAttribute('ry', '10');
-      rect.setAttribute('fill', rectFill);
-      rect.setAttribute('stroke', nodeId === 'activeContext' ? (isDark ? '#e8a04c' : '#b45309') : rectStroke);
+      rect.setAttribute('rx', '6');
+      rect.style.fill = 'var(--paper)';
+      rect.style.stroke = nodeId === 'activeContext' ? 'var(--ribbon)' : 'var(--rule)';
       rect.setAttribute('stroke-width', nodeId === 'activeContext' ? '2' : '1.5');
       group.appendChild(rect);
 
       // Title
       const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      text.setAttribute('x', '14');
+      text.setAttribute('x', isCkpt ? '8' : '14');
       text.setAttribute('y', '22');
-      text.setAttribute('fill', textColor);
-      text.setAttribute('font-size', '12');
+      text.style.fill = 'var(--ink)';
+      text.setAttribute('font-size', isCkpt ? '10' : '12');
       text.setAttribute('font-weight', '600');
-      text.setAttribute('font-family', 'Instrument Sans, sans-serif');
+      text.style.fontFamily = isCkpt ? 'var(--mono)' : 'var(--sans)';
       text.textContent = nodeName;
       group.appendChild(text);
 
       // Subtitle / Line Count
       const sub = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      sub.setAttribute('x', '14');
+      sub.setAttribute('x', isCkpt ? '8' : '14');
       sub.setAttribute('y', '39');
-      sub.setAttribute('fill', subTextColor);
+      sub.style.fill = 'var(--ink-soft)';
       sub.setAttribute('font-size', '11');
-      sub.setAttribute('font-family', 'JetBrains Mono, monospace');
-      sub.textContent = nodeLines !== undefined ? `${nodeLines} lines` : (node.type || 'artifact');
+      sub.style.fontFamily = 'var(--mono)';
+      sub.textContent = nodeLines ? `${nodeLines} lines` : (node.type || 'artifact');
       group.appendChild(sub);
 
       group.addEventListener('click', () => inspectNode(node));
@@ -371,10 +359,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!files || files.length === 0) {
         grid.innerHTML = `
           <div class="card p-6" style="grid-column: 1 / -1; text-align: center;">
-            <div style="font-size: 32px; margin-bottom: 8px;">✨</div>
-            <h3 class="font-bold text-sm">No Memory Bank Files Detected</h3>
+                        <h3 class="font-bold text-sm">No Memory Bank Files Detected</h3>
             <p class="text-xs text-muted" style="margin: 8px 0 16px;">This project has not been initialized with CTXbank yet. Click below to create your 7 core memory bank files and scan your codebase.</p>
-            <button class="btn btn-primary" id="btn-empty-create-bank">✨ Create Memory Bank & Scan Code</button>
+            <button class="btn btn-primary" id="btn-empty-create-bank">Create memory bank and scan code</button>
           </div>
         `;
         const btnEmpty = document.getElementById('btn-empty-create-bank');

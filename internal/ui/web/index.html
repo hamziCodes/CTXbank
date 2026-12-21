@@ -8,31 +8,25 @@
   <script>
     (function() {
       const stored = localStorage.getItem('ctx_theme');
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (stored === 'dark' || (!stored && prefersDark)) {
+      if (stored === 'dark') {
         document.documentElement.classList.add('dark');
       } else {
         document.documentElement.classList.remove('dark');
       }
     })();
   </script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
 
   <!-- Top Header Bar -->
   <header>
     <div class="brand">
-      <div class="logo-icon">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          <circle cx="12" cy="9" r="2"></circle>
-        </svg>
-      </div>
+      <img src="favicon.svg" alt="">
       <div class="brand-text">
         <span class="brand-title">CTXbank</span>
         <span class="project-name-static" id="repo-name" title="The project this dashboard serves">CTXbank</span>
@@ -67,7 +61,7 @@
         <svg id="icon-prompt-sync" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
         </svg>
-        <span>Prompt Sync</span>
+        <span class="btn-label">Prompt Sync</span>
         <span class="badge" id="prompt-sync-counter">0</span>
       </button>
       <button class="btn btn-secondary" id="btn-sync-context" title="Sync Codebase with Memory Bank">
@@ -76,15 +70,15 @@
           <polyline points="1 20 1 14 7 14"></polyline>
           <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
         </svg>
-        <span>Sync Context</span>
+        <span class="btn-label">Sync Context</span>
       </button>
-      <button class="btn btn-primary" id="btn-quick-checkpoint">
+      <button class="btn btn-primary" id="btn-quick-checkpoint" title="Save Checkpoint">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
           <polyline points="17 21 17 13 7 13 7 21"></polyline>
           <polyline points="7 3 7 8 15 8"></polyline>
         </svg>
-        Save Checkpoint
+        <span class="btn-label">Save Checkpoint</span>
       </button>
     </div>
   </header>
@@ -120,7 +114,7 @@
     <aside class="nav-sidebar">
       <div class="nav-section-title">Navigation</div>
       
-      <div class="nav-item active" data-view="overview-view">
+      <button type="button" class="nav-item active" data-view="overview-view">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="7" height="7" rx="2"></rect>
           <rect x="14" y="3" width="7" height="7" rx="2"></rect>
@@ -128,9 +122,9 @@
           <rect x="3" y="14" width="7" height="7" rx="2"></rect>
         </svg>
         <span>Overview</span>
-      </div>
+      </button>
 
-      <div class="nav-item" data-view="graph-view">
+      <button type="button" class="nav-item" data-view="graph-view">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="18" cy="5" r="3"></circle>
           <circle cx="6" cy="12" r="3"></circle>
@@ -139,41 +133,41 @@
           <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
         </svg>
         <span>Architecture Tree</span>
-      </div>
+      </button>
 
-      <div class="nav-item" data-view="memory-view">
+      <button type="button" class="nav-item" data-view="memory-view">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
         </svg>
         <span>Memory Bank</span>
-      </div>
+      </button>
 
-      <div class="nav-item" data-view="ingest-view">
+      <button type="button" class="nav-item" data-view="ingest-view">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="17 8 12 3 7 8"></polyline>
           <line x1="12" y1="3" x2="12" y2="15"></line>
         </svg>
         <span>Import Notes</span>
-      </div>
+      </button>
 
-      <div class="nav-item" data-view="checkpoints-view">
+      <button type="button" class="nav-item" data-view="checkpoints-view">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"></circle>
           <polyline points="12 6 12 12 16 14"></polyline>
         </svg>
         <span>Checkpoints</span>
-      </div>
+      </button>
 
-      <div class="nav-item" data-view="guide-view">
+      <button type="button" class="nav-item" data-view="guide-view">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"></circle>
           <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
           <line x1="12" y1="17" x2="12.01" y2="17"></line>
         </svg>
         <span>Guide</span>
-      </div>
+      </button>
 
       <div class="sidebar-footer">
         <div class="nav-section-title">Diagnostics</div>
@@ -202,8 +196,7 @@
         <!-- Uninitialized Project Prompt Banner -->
         <div id="uninit-banner" class="uninit-banner" style="display: none;">
           <div class="flex items-center gap-3">
-            <div class="uninit-icon">✨</div>
-            <div>
+                        <div>
               <div class="font-bold text-sm">Project Needs Memory Bank Initialized</div>
               <p class="text-xs text-muted" style="margin-top: 2px;">
                 No CTXbank memory bank was detected in this project yet. Click to scan existing code, analyze dependencies, and generate your second brain.
@@ -211,18 +204,15 @@
             </div>
           </div>
           <button class="btn btn-primary" id="btn-create-bank-overview" style="white-space: nowrap;">
-            ✨ Create CTXbank & Scan Past Code
+            Create memory bank and scan code
           </button>
         </div>
 
         <!-- Hero Card -->
         <div class="hero-card">
           <div class="hero-content">
-            <div class="hero-tag">Mission Control</div>
-            <h1 class="hero-title">Your Project's Second Brain</h1>
-            <p class="hero-desc">
-              CTXbank keeps your AI coding assistants (Cursor, Claude, Copilot) synchronized with your architecture, rules, and current focus—with zero amnesia and zero token waste.
-            </p>
+            <h1 class="hero-title">Your project's notebook</h1>
+            <p class="hero-desc">What you're building, what you decided and what comes next, in seven markdown files your AI assistant can read.</p>
           </div>
           <div class="hero-stats">
             <div class="hero-stat-badge">
@@ -326,16 +316,16 @@
             </div>
             <div class="metric-body">
               <div class="info-row">
-                <span class="info-label">Amnesia Guard:</span>
-                <span class="info-val text-success">Active & Protected</span>
+                <span class="info-label">Server command:</span>
+                <span class="info-val font-mono">ctx serve --mcp</span>
               </div>
               <div class="info-row">
-                <span class="info-label">Delta Caching:</span>
-                <span class="info-val font-mono">72 bytes (unchanged)</span>
+                <span class="info-label">Unchanged memory:</span>
+                <span class="info-val">not re-sent</span>
               </div>
               <div class="info-row">
-                <span class="info-label">Multi-Agent Rules:</span>
-                <span class="info-val font-mono">Cursor, Claude, Copilot</span>
+                <span class="info-label">Rule files:</span>
+                <span class="info-val">Cursor, Claude, Copilot</span>
               </div>
               <button class="btn btn-sm btn-secondary w-full mt-3" id="btn-overview-open-memory">
                 Browse Memory Bank &rarr;
@@ -346,7 +336,7 @@
           <!-- Card 4: AI Prompt Sync Controller -->
           <div class="metric-card">
             <div class="metric-header">
-              <div class="metric-icon accent" style="background: rgba(180, 83, 9, 0.12); color: #b45309;">
+              <div class="metric-icon accent">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                 </svg>
@@ -368,10 +358,10 @@
               </div>
               <div class="flex gap-2 mt-3">
                 <button class="btn btn-sm btn-warning w-full" id="btn-overview-prompt-sync">
-                  ⚡ Run Sync
+                  Run Sync
                 </button>
                 <button class="btn btn-sm btn-secondary w-full" id="btn-overview-verify-sync" title="Audit whether agent populated all 7 files">
-                  ✓ Verify
+                  Verify
                 </button>
               </div>
             </div>
@@ -382,34 +372,26 @@
         <!-- Explanatory Guide for Non-Technical Users -->
         <div class="guide-card">
           <div class="guide-header">
-            <div class="guide-badge">Beginner's Guide</div>
-            <h2 class="guide-title">How CTXbank Protects Your Project (In 3 Simple Steps)</h2>
-            <p class="guide-subtitle">No tech jargon. Here is how CTXbank saves you time and prevents AI hallucinations.</p>
+            <h2 class="guide-title">How to use it</h2>
           </div>
 
           <div class="guide-steps-grid">
             <div class="step-box">
               <div class="step-num">1</div>
-              <h3 class="step-title">The Memory Bank</h3>
-              <p class="step-desc">
-                CTXbank keeps 7 clean notes about your project (what you're building, your rules, what tech you use). When you chat with AI, it always remembers your guidelines.
-              </p>
+              <h3 class="step-title">The memory bank</h3>
+              <p class="step-desc">Seven short notes about your project: what you're building, your rules, your tech. Your AI assistant is told to read them before it starts.</p>
             </div>
 
             <div class="step-box">
               <div class="step-num">2</div>
-              <h3 class="step-title">The Save Button</h3>
-              <p class="step-desc">
-                Before letting AI write code or before switching tasks, save a <strong>Checkpoint</strong>. If something goes wrong, you can restore your exact previous state in 1 second.
-              </p>
+              <h3 class="step-title">Checkpoints</h3>
+              <p class="step-desc">Before you switch tasks, save a <strong>checkpoint</strong>. It records your note and your git state so you can pick up later. It does not restore files.</p>
             </div>
 
             <div class="step-box">
               <div class="step-num">3</div>
-              <h3 class="step-title">Zero Token Waste</h3>
-              <p class="step-desc">
-                Normal tools force AI to re-read your whole project on every message. CTXbank only sends what changed (a tiny 72-byte check), saving you speed, tokens, and money.
-              </p>
+              <h3 class="step-title">Less re-reading</h3>
+              <p class="step-desc">When the memory has not changed since the last read, the MCP server says so instead of sending it again.</p>
             </div>
           </div>
         </div>
@@ -641,7 +623,7 @@
     <div class="modal-card modal-lg">
       <div class="modal-header">
         <div class="flex items-center gap-3">
-          <div class="metric-icon accent" style="width: 32px; height: 32px; background: rgba(180, 83, 9, 0.12); color: #b45309;">
+          <div class="metric-icon accent">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
             </svg>
