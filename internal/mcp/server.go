@@ -68,8 +68,8 @@ func (s *Server) Serve(in io.Reader, out io.Writer) error {
 			continue
 		}
 
-		// Notifications (ID is nil) do not send responses unless required
-		if req.ID == nil && req.Method == "notifications/initialized" {
+		// JSON-RPC notifications (no id) never get a response.
+		if req.ID == nil {
 			continue
 		}
 
@@ -80,6 +80,22 @@ func (s *Server) Serve(in io.Reader, out io.Writer) error {
 	}
 
 	return scanner.Err()
+}
+
+// Version is reported in serverInfo; main sets it to the binary version.
+var Version = "dev"
+
+// negotiateProtocol echoes the client's protocol version when supported.
+func negotiateProtocol(params json.RawMessage) string {
+	var p struct {
+		ProtocolVersion string `json:"protocolVersion"`
+	}
+	_ = json.Unmarshal(params, &p)
+	switch p.ProtocolVersion {
+	case "2025-03-26", "2025-06-18":
+		return p.ProtocolVersion
+	}
+	return "2024-11-05"
 }
 
 func (s *Server) sendError(enc *json.Encoder, id interface{}, code int, msg string) {
@@ -99,10 +115,10 @@ func (s *Server) handleRequest(req JSONRPCRequest) JSONRPCResponse {
 			JSONRPC: "2.0",
 			ID:      req.ID,
 			Result: map[string]interface{}{
-				"protocolVersion": "2024-11-05",
+				"protocolVersion": negotiateProtocol(req.Params),
 				"serverInfo": map[string]string{
 					"name":    "memory-bank-mcp",
-					"version": "0.1.0",
+					"version": Version,
 				},
 				"capabilities": map[string]interface{}{
 					"tools":     map[string]interface{}{},
@@ -212,7 +228,7 @@ func (s *Server) getToolsList() []map[string]interface{} {
 				"properties": map[string]interface{}{
 					"session_id": map[string]string{"type": "string"},
 					"milestone":  map[string]string{"type": "string"},
-					"status":     map[string]string{"type": "string"},
+					"status":     map[string]interface{}{"type": "string", "enum": []string{"done", "in_progress", "todo"}},
 					"next_steps": map[string]interface{}{
 						"type":  "array",
 						"items": map[string]string{"type": "string"},

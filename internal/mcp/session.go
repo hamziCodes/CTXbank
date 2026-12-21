@@ -14,10 +14,17 @@ var sessionMu sync.Mutex
 // CheckAndAdvanceCursor checks if the specified file has changed relative to the caller's session cursor.
 // If unchanged, returns changed=false and empty content.
 // If changed or unread, updates the session cursor in manifest.json and returns changed=true with the file content.
-func CheckAndAdvanceCursor(bankDir, sessionID, filename string) (bool, string, []byte, error) {
+func CheckAndAdvanceCursor(bankDir, sessionID, filename string) (changed bool, hash string, content []byte, err error) {
 	sessionMu.Lock()
 	defer sessionMu.Unlock()
+	err = core.WithLock(bankDir, func() error {
+		changed, hash, content, err = advanceCursorLocked(bankDir, sessionID, filename)
+		return err
+	})
+	return changed, hash, content, err
+}
 
+func advanceCursorLocked(bankDir, sessionID, filename string) (bool, string, []byte, error) {
 	fullPath := filepath.Join(bankDir, filename)
 	currentHash, _, err := core.ComputeFileHash(fullPath)
 	if err != nil {

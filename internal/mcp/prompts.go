@@ -30,6 +30,6 @@ Before modifying code, review the current focus and progress:
 ## Milestone Progress
 ` + progress + `
 
-Please adhere strictly to the rules in AGENTS.md, maintain atomic file writes, and update activeContext.md upon completion.
+Please adhere strictly to the project's agent instructions, maintain atomic file writes, and update activeContext.md upon completion.
 `
 }
