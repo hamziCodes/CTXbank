@@ -1,9 +1,9 @@
 # CTXbank
 
-> **A simple, bulletproof memory bank for AI coding assistants and developers.**
+> **A local-first memory bank for AI coding assistants and the people who use them.**
 >
-> Current release: **v0.2.0** — see [CHANGELOG.md](CHANGELOG.md) for what changed.
-> Never lose your project context, never let your AI hallucinate rules, and never waste tokens re-reading files that haven't changed.
+> Current release: **v0.3.0** — see [CHANGELOG.md](CHANGELOG.md) for what changed.
+> Plain markdown in your repo. No account, no cloud. Website: [ctxbank.hamzicodes.me](https://ctxbank.hamzicodes.me)
 
 ---
 
@@ -40,12 +40,12 @@ CTXbank takes a snapshot of your git state, records your recent changes, creates
 ```bash
 ctx resume
 ```
-It immediately prints a quick summary of what you were doing so you (or your AI) can pick up work in 5 seconds.
+It prints a pickup brief: branch and commit, uncommitted files, last checkpoint, active context, milestones and recent decisions, so you (or a fresh agent) can carry on. It exits non-zero if the context file is missing, empty or not text.
 
 ### 3. The Agent Bridge (Zero Token Waste)
 Instead of your AI re-reading hundreds of files on every message, CTXbank acts as a local server (using the Model Context Protocol / MCP). 
-- If no files changed, CTXbank sends a tiny **72-byte** response: `{"unchanged": true}`.
-- Your AI reads only what is new, saving you context window space and money.
+- If no files changed since the session last read them, the reply is a short `{"unchanged": true, "unchanged_files": [...]}` instead of the file contents.
+- After a change, only the changed files are sent again.
 
 ---
 
@@ -77,14 +77,14 @@ Open a terminal in your project root and run:
 ```bash
 ctx init
 ```
-This generates your `memory-bank/` folder and setup rules for Cursor, Claude, and GitHub Copilot.
+This generates your `memory-bank/` folder and setup rules for Cursor, Claude, and GitHub Copilot. Running it again only restores missing files. `ctx init --force` starts over and first copies your edited files to `memory-bank/.state/backups/`.
 
 ### Step 3: Scan an Existing Project (Optional)
 If you already have code in your project, run:
 ```bash
 ctx audit --apply
 ```
-CTXbank will scan your dependencies, project structure, and exported functions, and automatically fill out `techContext.md` and `systemPatterns.md` with factual information.
+CTXbank will scan your dependencies, project structure, and exported functions, and automatically fill out `techContext.md` and `systemPatterns.md`. It writes inside a marked block, so your own text in those files stays.
 
 ---
 
@@ -94,12 +94,13 @@ CTXbank will scan your dependencies, project structure, and exported functions, 
 |---|---|
 | `ctx ui` (or `ctx dashboard`) | Launches this project's local web dashboard. Your project token is embedded in the URL — all API calls require it. |
 | `ctx status` | Shows a clean terminal card with your git branch, dirty files, and current focus. |
-| `ctx pause [--note "…"] [--focus "…"]` | Saves a snapshot and writes the note + focus into `activeContext.md`, so resume picks up exactly there. |
-| `ctx resume` | Prints an instant summary of what you were working on so you can pick up immediately. |
+| `ctx init [--force]` | Creates the memory bank. `--force` reinitializes and backs up edited files first. |
+| `ctx pause ["note"] [--focus "…"]` | Saves a snapshot and writes the note into `activeContext.md`. Without `--focus`, the current Focus is kept. `ctx checkpoint` is the same command. |
+| `ctx resume` | Prints the pickup brief for you or a fresh agent. |
 | `ctx audit` | Scans your project structure, code symbols, and git history without changing code. |
 | `ctx ingest <file.md> [--yes]` | Files a note where it belongs (decisions → `decisionLog.md`, tech → `techContext.md`, …), removes duplicates, and proposes the diff first. Your original file is never moved — a copy is archived. Non-interactive runs must pass `--yes`. |
 | `ctx list [dir]` | Shows your recent CTXbank projects (or scans a directory for workspaces). |
-| `ctx lint-memory` | Checks that your memory bank files aren't bloated (keeps activeContext under 150 lines). |
+| `ctx lint-memory` | Checks that your memory bank files aren't bloated (activeContext budget: 150 lines). `--fix` trims old entries and tells you if the file is still over. |
 | `ctx prompt-sync` | Generates an AI directive prompt so your agent can populate the memory bank, then verifies the result. |
 | `ctx doctor` | Self-check: binary, git, memory-bank health, manifest drift — plus the MCP snippet for your editor. |
 | `ctx completion <shell>` | Prints shell completions (bash, zsh, fish, powershell). |
@@ -121,9 +122,9 @@ This instantly boots a local web dashboard (served directly from the static bina
 - **Interactive SVG Architecture Graph:** Clickable nodes representing core components, test suites, and memory files with live line counts and status rings.
 - **Visual Memory Cards:** Live preview and tabbed editor for all 7 memory bank files with real-time budget meter warning before hitting line limits.
 - **Drag-and-Drop Ingestion:** Drop meeting notes, markdown brainstorms, or research documents into the browser to auto-deduplicate (SimHash) and merge into memory files.
-- **Checkpoint Manager:** 1-click snapshot creation, rollback preview, and branch audit timeline.
+- **Checkpoints:** create a snapshot and browse the history. Restoring from a snapshot is not built yet.
 
-**Project tokens:** every project gets its own dashboard token — a private key printed by `ctx init` and retrievable anytime with `ctx token`. The dashboard requires it on every request, so nothing else on your machine (or a stray browser tab) can touch your memory bank. Paste the token on the [Connect page](https://ctxbank.vertexdevstudio.tech/#connect) to open your local dashboard from the website. Lost it? `ctx token --regenerate` makes a new one.
+**Project tokens:** every project gets its own dashboard token — a private key printed by `ctx init` and retrievable anytime with `ctx token`. The dashboard requires it on every request, so a stray browser tab cannot read or change your memory bank without it. Paste the token on the [Connect page](https://ctxbank.hamzicodes.me/#connect) to open your local dashboard from the website. Lost it? `ctx token --regenerate` makes a new one.
 
 **Dashboard extras:** a built-in **Guide** tab explains every view and command in plain English; if you open the dashboard URL without its `?token=…`, it asks for the token instead of showing a dead page. The footer shows your project path and `ctx` version — the Connect page uses that version to tell you when your `ctx` is too old to connect (update with `go install github.com/hamziCodes/CTXbank/cmd/ctx@latest`).
 
@@ -133,13 +134,13 @@ Install the official extension directly in VS Code or Cursor — download the `.
 curl -fsSL -o ctxbank.vsix https://github.com/hamziCodes/CTXbank/releases/download/v0.1.0/ctxbank-0.1.0.vsix
 code --install-extension ctxbank.vsix
 ```
-*(Or download `ctxbank-0.1.0.vsix` from [Releases](https://github.com/hamziCodes/CTXbank/releases/tag/v0.1.0) and run `Extensions -> Install from VSIX...`). The extension is unchanged in v0.2.0 — it works with any `ctx` version.*
+*(Or download `ctxbank-0.1.0.vsix` from [Releases](https://github.com/hamziCodes/CTXbank/releases/tag/v0.1.0) and run `Extensions -> Install from VSIX...`). This prebuilt package is version 0.1.0; newer extension changes are only in the source.*
 
 **Features inside your IDE:**
 - **Activity Bar Sidebar:** Dedicated CTXbank icon with 3 collapsible views:
   - **Active Focus:** Current task objective, token budget meter, and active branch.
   - **Memory Bank Files:** Direct file explorer with line counts and quick-edit actions.
-  - **Checkpoints:** Snapshot history with 1-click restore points.
+  - **Checkpoints:** Snapshot history.
 - **Status Bar Integration:** Shows current memory token health (`CTX: 48/150 lines`) right in your bottom status bar.
 - **Visual Webview Panel:** Run `CTXbank: Open Visual Architecture Tree` to inspect your project's component tree right inside an editor tab.
 
@@ -148,20 +149,15 @@ code --install-extension ctxbank.vsix
 
 ## How to Connect Your AI Tools
 
-### Cursor
-Add CTXbank to your Cursor MCP settings (`Cursor Settings -> Features -> MCP`):
-- **Name:** `ctxbank`
-- **Type:** `command`
-- **Command:** `d:/path/to/CTXbank/bin/ctx.exe serve --mcp`
+Install `ctx` so it is on your `PATH`, then add this to the MCP configuration of your tool (Cursor, Claude Code, Antigravity and others). `ctx doctor` prints it with your project path filled in.
 
-### Claude Code / Antigravity / Other Agents
-Add this to your project or global `mcpServers` configuration:
 ```json
 {
   "mcpServers": {
     "ctxbank": {
-      "command": "d:/path/to/CTXbank/bin/ctx.exe",
-      "args": ["serve", "--mcp"]
+      "command": "ctx",
+      "args": ["serve", "--mcp"],
+      "cwd": "/path/to/your/project"
     }
   }
 }
@@ -169,14 +165,12 @@ Add this to your project or global `mcpServers` configuration:
 
 ---
 
-## Why CTXbank Won't Break Your Files
+## How CTXbank treats your files
 
-Many automated tools break code by writing halfway through a crash. CTXbank uses **Atomic Writes**:
-1. It writes your updates to a temporary draft file (`.tmp`).
-2. It forces the operating system to flush the data safely to physical storage.
-3. It instantly swaps the new file in place.
-
-If your laptop loses power mid-save, your files will never be corrupted or half-written.
+- Writes are atomic: a temporary file is flushed to disk, then renamed over the old one.
+- Writers (CLI, MCP server, dashboard) take a shared lock, so concurrent saves are not lost.
+- `init --force` and `audit --apply` keep your hand-written text, as a backup or in place.
+- `.state/` holds local tokens, checkpoints and backups, and ignores itself in git.
 
 ---
 

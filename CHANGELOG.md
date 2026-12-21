@@ -1,5 +1,47 @@
 # Changelog
 
+## v0.3.0 — 2026-12-22
+
+Findings from a full hands-on audit: data loss, two dashboard security holes,
+and a resume command that did not do what it claimed.
+
+### Security
+- The dashboard's ingest commit accepted any target and source path, so a
+  token holder could write outside `memory-bank/` and copy other files into it.
+  Targets are now limited to the seven memory files and the source path sent by
+  the browser is ignored.
+- `ctx ui` served `internal/ui/web/` from the opened repository, letting a
+  cloned repo supply the dashboard code. It now always serves the embedded
+  assets (`CTX_UI_DEV=1` restores the old behaviour for CTXbank development).
+- Install scripts verify the release's SHA-256 checksum and stop on mismatch.
+
+### Fixed
+- Concurrent saves lost data (12 parallel `ctx pause` runs left 1 checkpoint).
+  All writers now share a lock.
+- `ctx init --force` destroyed hand-written files. It now backs them up, and a
+  plain `ctx init` restores missing files.
+- `ctx audit --apply` overwrote hand-written text in `techContext.md` and
+  `systemPatterns.md`. Generated text now lives in a marked block.
+- `ctx pause` without `--focus` replaced the Focus with a placeholder, ignored
+  a positional note, and could drop the note when a section was missing.
+- `ctx resume` only echoed `activeContext.md`. It now prints a pickup brief and
+  fails on a missing, empty or binary file.
+- `ctx doctor` passed with missing or empty memory files.
+- `ctx list --depth N` searched a directory called `N`.
+- The status box was misaligned by multi-byte or long text.
+- MCP: replies to notifications, fixed protocol version and `0.1.0` server
+  version; `update_milestone` duplicated or malformed entries; empty writes
+  were accepted.
+- `ctx lint-memory --fix` reported success when the file was still over budget.
+- Dashboard: empty file list on a fresh clone, oldest checkpoints in the graph,
+  blank checkpoint labels, `vv` version, lint fix allowed over GET.
+- Windows: atomic rename retries; the test suite no longer writes to the real
+  project registry.
+
+### Changed
+- New website at https://ctxbank.hamzicodes.me and no more old branding.
+- README claims corrected (no rollback, no fixed 72-byte reply).
+
 ## v0.2.1 — 2026-11-14
 
 ### Changed
