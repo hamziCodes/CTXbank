@@ -29,22 +29,28 @@ esac
 
 echo "[1/4] Detected system: $OS / $ARCH"
 
-# 3. Query Latest Release
-echo "[2/4] Querying latest release from GitHub ($REPO)..."
-LATEST_TAG=$(curl -s "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' || echo "v0.1.0")
-if [ -z "$LATEST_TAG" ]; then
-  LATEST_TAG="v0.1.0"
-fi
-
+# 3. Download the latest release (no API call, so no rate limit)
 ASSET="ctx-${OS}-${ARCH}.tar.gz"
-DOWNLOAD_URL="https://github.com/$REPO/releases/download/${LATEST_TAG}/${ASSET}"
-
-# 4. Download and Extract
+BASE="https://github.com/$REPO/releases/latest/download"
 TEMP_DIR=$(mktemp -d)
-echo "[3/4] Downloading $ASSET ($LATEST_TAG)..."
-curl -fsSL "$DOWNLOAD_URL" -o "$TEMP_DIR/$ASSET"
+trap 'rm -rf "$TEMP_DIR"' EXIT
 
-echo "      Extracting binaries..."
+echo "[2/4] Downloading $ASSET..."
+curl -fsSL "$BASE/$ASSET" -o "$TEMP_DIR/$ASSET"
+curl -fsSL "$BASE/checksums.txt" -o "$TEMP_DIR/checksums.txt"
+
+# 4. Verify, then extract
+echo "[3/4] Verifying SHA-256 checksum..."
+EXPECTED=$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1 }' "$TEMP_DIR/checksums.txt")
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL=$(sha256sum "$TEMP_DIR/$ASSET" | awk '{ print $1 }')
+else
+  ACTUAL=$(shasum -a 256 "$TEMP_DIR/$ASSET" | awk '{ print $1 }')
+fi
+if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+  echo "Checksum verification failed for $ASSET. Nothing was installed." >&2
+  exit 1
+fi
 tar -xzf "$TEMP_DIR/$ASSET" -C "$TEMP_DIR"
 
 # Check write permissions for /usr/local/bin
@@ -66,8 +72,6 @@ else
     echo 'export PATH="$HOME/.ctxbank/bin:$PATH"' >> "$HOME/.bashrc"
   fi
 fi
-
-rm -rf "$TEMP_DIR"
 
 echo "[4/4] Binaries installed to $INSTALL_DIR"
 echo ""

@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/hamziCodes/CTXbank/internal/core"
 	"github.com/hamziCodes/CTXbank/internal/git"
@@ -18,6 +20,10 @@ type doctorCheck struct {
 }
 
 func runDoctor(args []string) {
+	if len(args) > 0 {
+		fmt.Fprintf(os.Stderr, "ctx doctor takes no arguments, got %q\n", args)
+		os.Exit(2)
+	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -50,6 +56,24 @@ func runDoctor(args []string) {
 		report("memory-bank", "fail", "not initialized here — run 'ctx init' first")
 	} else {
 		report("memory-bank", "ok", bankDir)
+
+		broken := []string{}
+		for _, name := range core.BankFiles {
+			data, err := os.ReadFile(filepath.Join(bankDir, name))
+			switch {
+			case err != nil:
+				broken = append(broken, name+" (missing)")
+			case len(strings.TrimSpace(string(data))) == 0:
+				broken = append(broken, name+" (empty)")
+			case !utf8.Valid(data) || strings.ContainsRune(string(data), 0):
+				broken = append(broken, name+" (not text)")
+			}
+		}
+		if len(broken) > 0 {
+			report("memory files", "fail", fmt.Sprintf("%v — restore from git, or delete them and run 'ctx init'", broken))
+		} else {
+			report("memory files", "ok", fmt.Sprintf("%d files readable", len(core.BankFiles)))
+		}
 
 		// 4. manifest loads and hashes match (no external drift)
 		manifest, err := core.LoadManifest(bankDir)

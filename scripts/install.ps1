@@ -14,36 +14,32 @@ if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") {
 }
 Write-Host "[1/4] Detected architecture: $arch" -ForegroundColor Gray
 
-# 2. Query GitHub for Latest Release
+# 2. Resolve the latest release (no API call, so no rate limit)
 $repo = "hamziCodes/CTXbank"
-$releasesUrl = "https://api.github.com/repos/$repo/releases/latest"
-Write-Host "[2/4] Querying latest release from GitHub ($repo)..." -ForegroundColor Gray
-
-try {
-    $release = Invoke-RestMethod -Uri $releasesUrl -Headers @{"User-Agent"="CTXbank-Installer"}
-    $tag = $release.tag_name
-} catch {
-    # Fallback to default v0.1.0 if API rate limit occurs
-    $tag = "v0.1.0"
-}
-
+$base = "https://github.com/$repo/releases/latest/download"
 $assetName = "ctx-windows-$arch.zip"
-$downloadUrl = "https://github.com/$repo/releases/download/$tag/$assetName"
 
-# 3. Create Install Directory and Download
+# 3. Download, verify, extract
 $installDir = Join-Path $HOME ".ctxbank\bin"
-$tempZip = Join-Path $env:TEMP "ctxbank-$arch.zip"
+$tempDir = Join-Path $env:TEMP ("ctxbank-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
+New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+$tempZip = Join-Path $tempDir $assetName
+$sums = Join-Path $tempDir "checksums.txt"
 
-if (-not (Test-Path $installDir)) {
-    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
-}
+Write-Host "[2/4] Downloading $assetName..." -ForegroundColor Gray
+Invoke-WebRequest -Uri "$base/$assetName" -OutFile $tempZip -UseBasicParsing
+Invoke-WebRequest -Uri "$base/checksums.txt" -OutFile $sums -UseBasicParsing
 
-Write-Host "[3/4] Downloading $assetName ($tag)..." -ForegroundColor Gray
-Invoke-WebRequest -Uri $downloadUrl -OutFile $tempZip -UseBasicParsing
+Write-Host "[3/4] Verifying SHA-256 checksum..." -ForegroundColor Gray
+$line = Get-Content $sums | Where-Object { $_ -match "\s\*?$([regex]::Escape($assetName))$" } | Select-Object -First 1
+if (-not $line) { throw "No checksum published for $assetName. Nothing was installed." }
+$expected = ($line -split "\s+")[0]
+$actual = (Get-FileHash -Algorithm SHA256 -Path $tempZip).Hash
+if ($actual -ne $expected) { throw "Checksum mismatch for $assetName. Nothing was installed." }
 
-Write-Host "      Extracting to $installDir..." -ForegroundColor Gray
 Expand-Archive -Path $tempZip -DestinationPath $installDir -Force
-Remove-Item $tempZip -Force -ErrorAction SilentlyContinue
+Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
 
 # 4. Add to User PATH
 $userPath = [Environment]::GetEnvironmentVariable("Path", [EnvironmentVariableTarget]::User)

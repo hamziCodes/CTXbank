@@ -99,10 +99,10 @@ CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "X-CTX-Token: $TOKEN" "http://l
 curl -s -D - -o /dev/null "http://localhost:$PORT/api/status?token=$TOKEN" | grep -qi "access-control-allow-origin: \*" \
   && ok "CORS header present for Connect page" || bad "CORS header missing"
 CODE=$(curl -s -o /dev/null -w "%{http_code}" -X OPTIONS "http://localhost:$PORT/api/status" \
-  -H "Origin: https://ctxbank.vertexdevstudio.tech" -H "Access-Control-Request-Method: GET")
+  -H "Origin: https://ctxbank.hamzicodes.me" -H "Access-Control-Request-Method: GET")
 [ "$CODE" = "200" ] && ok "CORS preflight -> 200" || bad "preflight gave $CODE"
 curl -s -D - -o /dev/null -X OPTIONS "http://localhost:$PORT/api/status" \
-  -H "Origin: https://ctxbank.vertexdevstudio.tech" \
+  -H "Origin: https://ctxbank.hamzicodes.me" \
   -H "Access-Control-Request-Private-Network: true" | grep -qi "access-control-allow-private-network: true" \
   && ok "Private Network Access header present" || bad "PNA header missing"
 CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$PORT/api/projects?token=$TOKEN")
@@ -121,7 +121,7 @@ echo "== Fix 6: ctx-mcp removed =="
 
 echo "== Fix 3: version injection =="
 (cd "$REPO" && go build -ldflags="-s -w -X main.Version=v0.0-e2e" -o "$WORK/ctx-ver" ./cmd/ctx)
-"$WORK/ctx-ver" --version | grep -q "v0.0-e2e" && ok "ldflags version stamp works" || bad "version stamp"
+"$WORK/ctx-ver" --version | grep -q "0.0-e2e" && ok "ldflags version stamp works" || bad "version stamp"
 grep -q 'main.Version=${{ github.ref_name }}' "$REPO/.github/workflows/release.yml" && ok "release.yml injects tag" || bad "release.yml"
 
 echo "== MCP serve --mcp =="

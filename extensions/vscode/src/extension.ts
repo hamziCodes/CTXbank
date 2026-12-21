@@ -242,7 +242,7 @@ class CheckpointsProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
   }
 }
 
-// Visual Webview Dashboard (VERTEX Design)
+// Visual Webview Dashboard
 function openVisualDashboard(context: vscode.ExtensionContext, workspaceRoot: string) {
   const panel = vscode.window.createWebviewPanel(
     'ctxbankDashboard',

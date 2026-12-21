@@ -28,7 +28,10 @@ import (
 // Version is the binary version string. Release builds override it via:
 //
 //	go build -ldflags "-X main.Version=<tag>" ./cmd/ctx
-var Version = "0.2.1"
+var Version = "0.3.0"
+
+// Release builds inject the git tag ("v0.3.0"); print it without a doubled "v".
+func init() { Version = strings.TrimPrefix(Version, "v") }
 
 func main() {
 	if len(os.Args) < 2 {
@@ -86,7 +89,7 @@ Usage:
 Commands:
   init            Initialize memory-bank/ layout and minimal vendor rules
   status [--json] Display single-shot project health and active context
-  ui [--port N]   Launch interactive VERTEX web dashboard in your browser
+  ui [--port N]   Launch interactive web dashboard in your browser
   list [dir]      List CTXbank workspaces (recent projects, or scan dir)
   pause [--note "…"] [--focus "…"]
                 Safe checkpoint + capture manual out-of-band changes
@@ -120,9 +123,14 @@ func runInit(args []string) {
 	}
 
 	fmt.Println("Initializing CTXbank memory bank...")
-	if err := core.InitBank(cwd, *force); err != nil {
+	backupDir, err := core.InitBankWithBackup(cwd, *force)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error initializing memory bank: %v\n", err)
 		os.Exit(1)
+	}
+
+	if backupDir != "" {
+		fmt.Printf("Previous bank files saved to %s\n", backupDir)
 	}
 
 	stubs, err := rules.GenerateStubs(cwd)
@@ -182,32 +190,11 @@ func runStatus(args []string) {
 	if info, err := os.Stat(activeContextPath); err == nil {
 		idleDuration = time.Since(info.ModTime())
 		if content, err := os.ReadFile(activeContextPath); err == nil {
-			lines := strings.Split(string(content), "\n")
-			inFocus := false
-			inNext := false
-			for _, l := range lines {
-				trimmed := strings.TrimSpace(l)
-				if strings.HasPrefix(trimmed, "## Focus") {
-					inFocus = true
-					inNext = false
-					continue
-				} else if strings.HasPrefix(trimmed, "## Next steps") {
-					inNext = true
-					inFocus = false
-					continue
-				} else if strings.HasPrefix(trimmed, "## ") {
-					inFocus = false
-					inNext = false
-				}
-
-				if inFocus && trimmed != "" && !strings.HasPrefix(trimmed, "#") {
-					focus = trimmed
-					inFocus = false
-				}
-				if inNext && trimmed != "" && !strings.HasPrefix(trimmed, "#") {
-					nextStep = strings.TrimLeft(trimmed, "0123456789.- ")
-					inNext = false
-				}
+			if s := core.Section(string(content), "Focus"); s != "" {
+				focus = strings.SplitN(s, "\n", 2)[0]
+			}
+			if s := core.Section(string(content), "Next steps"); s != "" {
+				nextStep = strings.TrimLeft(strings.SplitN(s, "\n", 2)[0], "0123456789.- ")
 			}
 		}
 	}
@@ -256,7 +243,10 @@ func runPause(args []string) {
 	fs := flag.NewFlagSet("pause", flag.ExitOnError)
 	noteFlag := fs.String("note", "", "One-line note about what changed (skips the interactive prompt)")
 	focusFlag := fs.String("focus", "", "Active focus label for this checkpoint")
-	_ = fs.Parse(args)
+	positional := parseMixed(fs, args)
+	if *noteFlag == "" {
+		*noteFlag = strings.Join(positional, " ")
+	}
 
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -270,11 +260,6 @@ func runPause(args []string) {
 		os.Exit(1)
 	}
 
-	focus := "Manual Pause Checkpoint"
-	if *focusFlag != "" {
-		focus = *focusFlag
-	}
-
 	// Prompt for manual change description (skipped when --note is given
 	// or when stdin is not a terminal, e.g. in scripts/CI).
 	fmt.Print("Snapshotting... detecting changes...\n")
@@ -282,7 +267,7 @@ func runPause(args []string) {
 	var manualNotes []string
 	switch {
 	case *noteFlag != "":
-		manualNotes = append(manualNotes, *noteFlag)
+		manualNotes = append(manualNotes, core.OneLine(*noteFlag))
 	case len(dirty) > 0 && isTerminalStdin():
 		fmt.Printf("Detected %d modified file(s).\n", len(dirty))
 		fmt.Print("  -> What did you change here? (one line, Enter to skip): ")
@@ -296,7 +281,7 @@ func runPause(args []string) {
 		fmt.Printf("Detected %d modified file(s); stdin is not a terminal, skipping note prompt (use --note to add one).\n", len(dirty))
 	}
 
-	ckpt, err := checkpoint.CreateSnapshot(bankDir, cwd, focus, nil, manualNotes)
+	ckpt, err := checkpoint.CreateSnapshot(bankDir, cwd, *focusFlag, nil, manualNotes)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Checkpoint failed: %v\n", err)
 		os.Exit(1)
@@ -304,12 +289,20 @@ func runPause(args []string) {
 
 	// Append note to decisionLog if provided
 	if len(manualNotes) > 0 {
-		decisionPath := filepath.Join(bankDir, "decisionLog.md")
-		logEntry := fmt.Sprintf("\n## [%s] Developer Manual Pause\n- **Changes:** %s\n", ckpt.ID, manualNotes[0])
-		if existing, err := os.ReadFile(decisionPath); err == nil {
-			updated := append(existing, []byte(logEntry)...)
-			_ = core.WriteAtomic(decisionPath, updated, 0644)
-			_ = core.UpdateFileMeta(bankDir, "decisionLog.md", ckpt.ID)
+		err := core.WithLock(bankDir, func() error {
+			decisionPath := filepath.Join(bankDir, "decisionLog.md")
+			existing, err := os.ReadFile(decisionPath)
+			if err != nil {
+				return err
+			}
+			logEntry := fmt.Sprintf("\n## [%s] Developer Manual Pause\n- **Changes:** %s\n", ckpt.ID, manualNotes[0])
+			if err := core.WriteAtomic(decisionPath, append(existing, logEntry...), 0644); err != nil {
+				return err
+			}
+			return core.UpdateFileMeta(bankDir, "decisionLog.md", ckpt.ID)
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: note not added to decisionLog.md: %v\n", err)
 		}
 	}
 
@@ -317,24 +310,25 @@ func runPause(args []string) {
 }
 
 func runResume(args []string) {
+	fs := flag.NewFlagSet("resume", flag.ExitOnError)
+	_ = fs.Parse(args)
+
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 
-	bankDir := filepath.Join(cwd, core.MemoryBankDir)
-	activeContextPath := filepath.Join(bankDir, "activeContext.md")
-	content, err := os.ReadFile(activeContextPath)
+	brief, err := buildResumeBrief(filepath.Join(cwd, core.MemoryBankDir), cwd)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "No activeContext.md found at %s. Run 'ctx init' first.\n", bankDir)
+		fmt.Fprintf(os.Stderr, "Cannot resume: %v\nRestore the file from git, or delete it and run 'ctx init'.\n", err)
 		os.Exit(1)
 	}
-
-	fmt.Printf("=== CTXbank Pickup Brief ===\n\n%s\n", string(content))
+	fmt.Print(brief)
 }
 
 func runServe(args []string) {
+	mcp.Version = Version
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	mcpFlag := fs.Bool("mcp", false, "Start Model Context Protocol (MCP) server over stdio")
 	_ = fs.Parse(args)
@@ -527,18 +521,11 @@ func runList(args []string) {
 	fs := flag.NewFlagSet("list", flag.ExitOnError)
 	jsonOutput := fs.Bool("json", false, "Output machine-readable JSON array of projects")
 	depthFlag := fs.Int("depth", 3, "Maximum directory depth to search for memory-bank")
-	_ = fs.Parse(args)
-
-	// Position-independent --json check
-	isJSON := *jsonOutput
 	targetDir := ""
-	for _, arg := range args {
-		if arg == "--json" {
-			isJSON = true
-		} else if !strings.HasPrefix(arg, "-") {
-			targetDir = arg
-		}
+	if positional := parseMixed(fs, args); len(positional) > 0 {
+		targetDir = positional[0]
 	}
+	isJSON := *jsonOutput
 
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -562,7 +549,7 @@ func runList(args []string) {
 			searchRoot = "."
 		}
 		if !filepath.IsAbs(searchRoot) {
-			searchRoot = filepath.Join(cwd, targetDir)
+			searchRoot = filepath.Join(cwd, searchRoot)
 		}
 		var err error
 		projects, err = workspace.ScanWorkspaces(searchRoot, *depthFlag)
@@ -729,4 +716,19 @@ func runPromptSync(args []string) {
 	fmt.Println("2. Once the agent updates memory-bank/, run verification:")
 	fmt.Println("   ctx prompt-sync --verify")
 	fmt.Println("3. Or verify in 1 click inside the Web UI: ctx ui")
+}
+
+// parseMixed parses flags that may appear before or after positional arguments
+// and returns the positional ones.
+func parseMixed(fs *flag.FlagSet, args []string) []string {
+	var positional []string
+	for {
+		_ = fs.Parse(args)
+		args = fs.Args()
+		if len(args) == 0 {
+			return positional
+		}
+		positional = append(positional, args[0])
+		args = args[1:]
+	}
 }

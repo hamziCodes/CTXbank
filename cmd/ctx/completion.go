@@ -79,7 +79,8 @@ set -l cmds ` + strings.Join(ctxCommands, " ") + `
 complete -c ctx -f -n '__fish_use_subcommand' -a "$cmds"
 complete -c ctx -f -n '__fish_seen_subcommand_from pause' -l note -d 'One-line note'
 complete -c ctx -f -n '__fish_seen_subcommand_from pause' -l focus -d 'Focus label'
-complete -c ctx -f -n '__fish_seen_subcommand_from status; and __fish_seen_subcommand_from list' -l json -d 'JSON output'
+complete -c ctx -f -n '__fish_seen_subcommand_from status list' -l json -d 'JSON output'
+complete -c ctx -f -n '__fish_seen_subcommand_from init' -l force -d 'Reinitialize (backs up)'
 complete -c ctx -f -n '__fish_seen_subcommand_from ui' -l port -d 'Port'
 complete -c ctx -f -n '__fish_seen_subcommand_from ui' -l no-open -d 'Do not open browser'
 complete -c ctx -f -n '__fish_seen_subcommand_from audit' -l apply -d 'Apply to memory bank'

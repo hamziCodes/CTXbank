@@ -214,7 +214,7 @@ class CheckpointsProvider {
         }
     }
 }
-// Visual Webview Dashboard (VERTEX Design)
+// Visual Webview Dashboard
 function openVisualDashboard(context, workspaceRoot) {
     const panel = vscode.window.createWebviewPanel('ctxbankDashboard', 'CTXbank: Architecture Tree', vscode.ViewColumn.One, { enableScripts: true });
     panel.webview.html = getWebviewContent(workspaceRoot);
