@@ -1,56 +1,55 @@
-// VERTEX/ctxbank site logic: tabs, copy buttons, theme, Connect page.
+// CTXbank site: nav, notebook tabs, copy buttons, reveal, Connect page.
 (function () {
   'use strict';
 
-  var VALID_TABS = ['how', 'setup', 'connect'];
+  var nav = document.getElementById('nav');
+  function thin() { nav.classList.toggle('thin', window.scrollY > window.innerHeight * 0.25); }
+  window.addEventListener('scroll', thin, { passive: true });
+  thin();
 
-  /* ---------- tabs (hash deep-linkable: #how #setup #connect) ---------- */
-  var tabButtons = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
-
-  function activateTab(name, pushHash) {
-    if (VALID_TABS.indexOf(name) === -1) name = 'how';
-    tabButtons.forEach(function (btn) {
-      var active = btn.getAttribute('data-tab') === name;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  var PAGES = {
+    projectbrief: ['What you\'re building', '# Project brief\n\nA CLI that turns bank CSV\nexports into a clean ledger.'],
+    productContext: ['Why it exists', '# Product context\n\nBookkeepers retype statements\nby hand every month.'],
+    systemPatterns: ['How the code is shaped', '# Patterns\n\nParsers never write files.\nOne package per bank format.'],
+    techContext: ['What it runs on', '# Tech context\n\nGo, standard library only.\nTests: go test ./...'],
+    activeContext: ['What you\'re doing now', '## Focus\nFix the date parser\n\n## Next steps\n1. Add a test for leap years'],
+    progress: ['What\'s done and what\'s left', '- [x] Read CSV files\n- [/] Parse dates\n- [ ] Export ledger'],
+    decisionLog: ['Why you chose it', '## ADR 002\nStore amounts as integer\ncents. Floats lost a penny.']
+  };
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-file]'));
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { open(tab); });
+    tab.addEventListener('keydown', function (e) {
+      var step = /Right|Down/.test(e.key) ? 1 : /Left|Up/.test(e.key) ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      var next = tabs[(i + step + tabs.length) % tabs.length];
+      next.focus();
+      open(next);
     });
-    VALID_TABS.forEach(function (t) {
-      var panel = document.getElementById('panel-' + t);
-      if (!panel) return;
-      var show = t === name;
-      panel.classList.toggle('active', show);
-      if (show) {
-        panel.removeAttribute('hidden');
-        // re-trigger entrance animation
-        panel.style.animation = 'none';
-        void panel.offsetWidth;
-        panel.style.animation = '';
-      } else {
-        panel.setAttribute('hidden', '');
-      }
-    });
-    if (pushHash !== false) {
-      history.replaceState(null, '', '#' + name);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    observeReveals();
+  });
+  function open(tab) {
+    var file = tab.getAttribute('data-file');
+    tabs.forEach(function (t) { t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+    document.getElementById('page-file').textContent = file + '.md';
+    document.getElementById('page-title').textContent = PAGES[file][0];
+    document.getElementById('page-body').textContent = PAGES[file][1];
   }
 
-  tabButtons.forEach(function (btn) {
-    btn.addEventListener('click', function () { activateTab(btn.getAttribute('data-tab')); });
-  });
-  document.querySelectorAll('[data-tab-link]').forEach(function (el) {
-    el.addEventListener('click', function (e) {
-      e.preventDefault();
-      activateTab(el.getAttribute('data-tab-link'));
-    });
-  });
-  window.addEventListener('hashchange', function () {
-    activateTab(location.hash.replace('#', ''), false);
-  });
+  var reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('visible'); observer.unobserve(en.target); }
+      });
+    }, { threshold: 0.05 });
+    reveals.forEach(function (el) { observer.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add('visible'); });
+  }
 
   /* ---------- copy buttons ---------- */
-  document.querySelectorAll('.copy-btn').forEach(function (btn) {
+  document.querySelectorAll('.copy').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var text = btn.getAttribute('data-copy');
       function done() {
@@ -72,39 +71,6 @@
       }
     });
   });
-
-  /* ---------- theme ---------- */
-  var themeBtn = document.getElementById('theme-toggle');
-  function applyTheme(t) {
-    document.documentElement.setAttribute('data-theme', t);
-    try { localStorage.setItem('ctxbank-theme', t); } catch (e) {}
-  }
-  var savedTheme = null;
-  try { savedTheme = localStorage.getItem('ctxbank-theme'); } catch (e) {}
-  applyTheme(savedTheme || 'light');
-  if (themeBtn) {
-    themeBtn.addEventListener('click', function () {
-      var cur = document.documentElement.getAttribute('data-theme');
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
-    });
-  }
-
-  /* ---------- reveal on scroll ---------- */
-  var observer = null;
-  function observeReveals() {
-    if (!('IntersectionObserver' in window)) {
-      document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('visible'); });
-      return;
-    }
-    if (!observer) {
-      observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) {
-          if (en.isIntersecting) { en.target.classList.add('visible'); observer.unobserve(en.target); }
-        });
-      }, { threshold: 0.12 });
-    }
-    document.querySelectorAll('.tab-panel.active .reveal:not(.visible)').forEach(function (el) { observer.observe(el); });
-  }
 
   /* ---------- Connect page ---------- */
   var tokenInput = document.getElementById('connect-token');
@@ -142,12 +108,12 @@
   function testConnection() {
     var token = tokenInput.value.trim();
     if (!token) {
-      setStatus('err', '<span class="status-dot err"></span>Paste your project token first — run <code>ctx token</code> in your project to get it.');
+      setStatus('err', 'Paste your project token first — run <code>ctx token</code> in your project to get it.');
       return;
     }
     var port = parseInt(portInput.value, 10) || 4242;
     var url = 'http://localhost:' + port + '/api/status?token=' + encodeURIComponent(token);
-    setStatus('', '<span class="status-dot busy"></span>Knocking on your local dashboard…');
+    setStatus('', 'Knocking on your local dashboard…');
     openBtn.disabled = true;
     lastGoodUrl = null;
 
@@ -164,24 +130,24 @@
       .then(function (data) {
         var name = (data && data.project_name) || 'your project';
         var branch = data && data.branch ? ' &middot; <code>' + escapeHtml(data.branch) + '</code>' : '';
-        var ver = data && data.ctx_version ? ' &middot; ctx v' + escapeHtml(data.ctx_version) : '';
+        var ver = data && data.ctx_version ? ' &middot; ctx ' + escapeHtml(String(data.ctx_version).replace(/^v?/, 'v')) : '';
         lastGoodUrl = localUrl();
         openBtn.disabled = false;
-        setStatus('ok', '<span class="status-dot ok"></span>Connected to <strong>' + escapeHtml(name) + '</strong>' + branch + ver + '. Your dashboard is ready.');
+        setStatus('ok', 'Connected to <strong>' + escapeHtml(name) + '</strong>' + branch + ver + '. Your dashboard is ready.');
       })
       .catch(function (err) {
         clearTimeout(timer);
         if (err && err.message === 'bad-token') {
-          setStatus('err', '<span class="status-dot err"></span>That token was rejected. Make sure it matches <code>ctx token</code> output <em>in the same project folder</em> where you ran <code>ctx ui</code> — every project has its own token.');
+          setStatus('err', 'That token was rejected. Make sure it matches <code>ctx token</code> output <em>in the same project folder</em> where you ran <code>ctx ui</code> — every project has its own token.');
           return;
         }
         // Network-level failure: is anything even listening?
-        setStatus('', '<span class="status-dot busy"></span>That didn\'t answer — checking what\'s on that port…');
+        setStatus('', 'That didn\'t answer — checking what\'s on that port…');
         probeReachable(port).then(function (reachable) {
           if (reachable) {
-            setStatus('err', '<span class="status-dot err"></span>Something is running on port ' + port + ', but it won\'t talk to this page. You\'re almost certainly on an <strong>outdated ctx</strong> (older versions can\'t do this handshake). Update: <code>go install github.com/hamziCodes/CTXbank/cmd/ctx@latest</code> — or re-run the installer — then <code>ctx ui</code> again.');
+            setStatus('err', 'Something is running on port ' + port + ', but it won\'t talk to this page. You\'re almost certainly on an <strong>outdated ctx</strong> (older versions can\'t do this handshake). Update: <code>go install github.com/hamziCodes/CTXbank/cmd/ctx@latest</code> — or re-run the installer — then <code>ctx ui</code> again.');
           } else {
-            setStatus('err', '<span class="status-dot err"></span>Can\'t reach your dashboard. Is <code>ctx ui</code> running in your project? It serves on <code>localhost:' + port + '</code>.');
+            setStatus('err', 'Can\'t reach your dashboard. Is <code>ctx ui</code> running in your project? It serves on <code>localhost:' + port + '</code>.');
           }
         });
       });
@@ -208,6 +174,4 @@
     });
   }
 
-  /* ---------- init ---------- */
-  activateTab(location.hash.replace('#', '') || 'how', false);
 })();
