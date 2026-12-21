@@ -1,5 +1,8 @@
 // CTXbank Interactive Dashboard Application Logic (Smooth UX & Non-Tech Friendly)
 
+  // Project text (notes, focus, paths) is untrusted: a cloned repo controls it.
+  const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
 // Dashboard auth: the project token rides in the URL (?token=...).
 // Every API call goes through apiFetch, which appends it. Without the token
 // the server answers 401, so the UI shell alone is useless to an attacker.
@@ -646,10 +649,10 @@ document.addEventListener('DOMContentLoaded', () => {
         row.className = 'ckpt-item';
         row.innerHTML = `
           <div>
-            <div class="ckpt-id">${c.id || c.ID}</div>
-            <div class="ckpt-message">${c.active_focus || (c.manual_edits && c.manual_edits[0]) || 'Snapshot save point'}</div>
+            <div class="ckpt-id">${esc(c.id || c.ID)}</div>
+            <div class="ckpt-message">${esc(c.active_focus || (c.manual_edits && c.manual_edits[0]) || 'Snapshot save point')}</div>
           </div>
-          <div class="ckpt-date">${c.timestamp || c.Created || 'Recently'}</div>
+          <div class="ckpt-date">${esc(c.timestamp || c.Created || 'Recently')}</div>
         `;
         list.appendChild(row);
       });
@@ -826,7 +829,7 @@ document.addEventListener('DOMContentLoaded', () => {
           `;
           showToast('✓ Memory Bank verified compliant!');
         } else {
-          const issuesList = (data.issues || []).map(i => `<li style="margin-bottom: 4px;">${i}</li>`).join('');
+          const issuesList = (data.issues || []).map(i => `<li style="margin-bottom: 4px;">${esc(i)}</li>`).join('');
           promptSyncVerifyResult.innerHTML = `
             <div style="color: var(--negative); display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px;">
               <span>⚠</span>
