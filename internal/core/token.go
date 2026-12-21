@@ -47,7 +47,7 @@ func RegenerateProjectToken(bankDir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(projectTokenPath(bankDir)), 0755); err != nil {
+	if _, err := EnsureStateDir(bankDir); err != nil {
 		return "", err
 	}
 	// 0600: the token is a secret; never world-readable.

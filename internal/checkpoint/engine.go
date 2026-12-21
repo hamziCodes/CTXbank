@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,11 +41,26 @@ func uniqueCheckpointID(bankDir, baseID string) string {
 }
 
 // CreateSnapshot captures current git and workspace state and writes it atomically to disk.
+//
+// An empty focus keeps whatever activeContext.md already says: only an explicit
+// focus replaces the "## Focus" section.
 func CreateSnapshot(bankDir, repoDir string, focus string, nextSteps []string, manualEdits []string) (*types.Checkpoint, error) {
 	if err := git.ValidateRepoSafety(repoDir); err != nil {
 		return nil, fmt.Errorf("safety check failed: %w", err)
 	}
+	var ckpt *types.Checkpoint
+	err := core.WithLock(bankDir, func() error {
+		var err error
+		ckpt, err = createSnapshotLocked(bankDir, repoDir, focus, nextSteps, manualEdits)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ckpt, nil
+}
 
+func createSnapshotLocked(bankDir, repoDir, focus string, nextSteps, manualEdits []string) (*types.Checkpoint, error) {
 	now := time.Now().UTC()
 	ckptID := uniqueCheckpointID(bankDir, GenerateID(now))
 
@@ -51,6 +68,13 @@ func CreateSnapshot(bankDir, repoDir string, focus string, nextSteps []string, m
 	headHash, headMsg, _ := git.GetHeadCommit(repoDir)
 	dirtyFiles, _ := git.GetStatus(repoDir)
 	diffStat, _ := git.GetDiffStat(repoDir)
+
+	recorded := focus
+	if recorded == "" {
+		if data, err := os.ReadFile(filepath.Join(bankDir, "activeContext.md")); err == nil {
+			recorded = core.Section(string(data), "Focus")
+		}
+	}
 
 	ckpt := &types.Checkpoint{
 		ID:            ckptID,
@@ -60,7 +84,7 @@ func CreateSnapshot(bankDir, repoDir string, focus string, nextSteps []string, m
 		CommitMessage: headMsg,
 		DirtyFiles:    dirtyFiles,
 		DiffStat:      diffStat,
-		ActiveFocus:   focus,
+		ActiveFocus:   recorded,
 		NextSteps:     nextSteps,
 		ManualEdits:   manualEdits,
 	}
@@ -77,54 +101,60 @@ func CreateSnapshot(bankDir, repoDir string, focus string, nextSteps []string, m
 	}
 
 	// Close the pause -> resume loop: resume/status/list/dashboard all read
-	// Focus/Recent/Next steps from activeContext.md, so every checkpoint
-	// must be reflected there. Best-effort: a checkpoint must never fail
-	// just because activeContext.md is missing or hand-edited.
-	updateActiveContext(bankDir, ckpt)
+	// Focus/Recent/Next steps from activeContext.md. A missing file is left
+	// alone; the snapshot above is already safe on disk.
+	view := *ckpt
+	view.ActiveFocus = focus
+	if err := updateActiveContext(bankDir, &view); err != nil {
+		return nil, fmt.Errorf("checkpoint %s saved, but activeContext.md was not updated: %w", ckptID, err)
+	}
 
-	// Update manifest file references. A corrupt or missing manifest is
-	// rebuilt from the current files instead of staying broken forever
-	// (`ctx doctor` still reports the corruption until a checkpoint runs).
+	// Update manifest file references. A corrupt or missing manifest (fresh
+	// clone) is rebuilt from the files on disk.
 	manifest, err := core.LoadManifest(bankDir)
 	if err != nil || manifest == nil {
 		manifest = types.NewManifest()
-		// Seed the rebuild with the bank files that actually exist on disk;
-		// a fresh manifest starts with an empty file map.
-		for _, name := range []string{"projectbrief.md", "productContext.md", "systemPatterns.md", "techContext.md", "decisionLog.md", "activeContext.md", "progress.md"} {
+	}
+	for _, name := range core.BankFiles {
+		if _, ok := manifest.Files[name]; !ok {
 			if _, statErr := os.Stat(filepath.Join(bankDir, name)); statErr == nil {
 				manifest.Files[name] = types.FileMeta{}
 			}
 		}
 	}
-	{
-		for filename := range manifest.Files {
-			fullPath := filepath.Join(bankDir, filename)
-			if hashStr, bytesCount, err := core.ComputeFileHash(fullPath); err == nil {
-				meta := manifest.Files[filename]
-				meta.SHA256 = hashStr
-				meta.Bytes = bytesCount
-				meta.LastCheckpoint = ckptID
-				meta.UpdatedAt = now
-				manifest.Files[filename] = meta
-			}
+	for filename := range manifest.Files {
+		hashStr, bytesCount, err := core.ComputeFileHash(filepath.Join(bankDir, filename))
+		if err != nil {
+			continue
 		}
-		_ = core.SaveManifest(bankDir, manifest)
+		meta := manifest.Files[filename]
+		meta.SHA256 = hashStr
+		meta.Bytes = bytesCount
+		meta.LastCheckpoint = ckptID
+		meta.UpdatedAt = now
+		manifest.Files[filename] = meta
 	}
+	_ = core.SaveManifest(bankDir, manifest)
 
 	return ckpt, nil
 }
 
 // updateActiveContext reflects a checkpoint into memory-bank/activeContext.md:
-// the title stamp, the Focus section, the Recent bullet list (newest first,
-// capped at 3), and the Next steps list when the checkpoint carries one.
-// Other sections (e.g. Open decisions) are preserved verbatim. The bootstrap
-// placeholder bullet is dropped once a real checkpoint exists.
-func updateActiveContext(bankDir string, ckpt *types.Checkpoint) {
+// the title stamp, the Focus section (only when ActiveFocus is set), the Recent
+// bullet list (newest first, capped at 3) and Next steps when carried. Missing
+// sections are appended; other sections are preserved verbatim.
+func updateActiveContext(bankDir string, ckpt *types.Checkpoint) error {
 	path := filepath.Join(bankDir, "activeContext.md")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
 	}
+	text := string(data)
+	crlf := strings.Contains(text, "\r\n")
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 
 	type section struct {
 		heading string // "" for the preamble (title block)
@@ -132,7 +162,7 @@ func updateActiveContext(bankDir string, ckpt *types.Checkpoint) {
 	}
 	var sections []section
 	cur := section{}
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(line, "## ") {
 			sections = append(sections, cur)
 			cur = section{heading: line}
@@ -142,11 +172,41 @@ func updateActiveContext(bankDir string, ckpt *types.Checkpoint) {
 	}
 	sections = append(sections, cur)
 
-	note := ckpt.ActiveFocus
-	if len(ckpt.ManualEdits) > 0 && ckpt.ManualEdits[0] != "" {
-		note = ckpt.ManualEdits[0]
+	has := func(prefix string) bool {
+		for _, s := range sections {
+			if strings.HasPrefix(s.heading, prefix) {
+				return true
+			}
+		}
+		return false
+	}
+	add := func(heading string) {
+		last := &sections[len(sections)-1]
+		if n := len(last.body); n == 0 || last.body[n-1] != "" {
+			last.body = append(last.body, "")
+		}
+		sections = append(sections, section{heading: heading, body: []string{""}})
+	}
+
+	focus := core.OneLine(ckpt.ActiveFocus)
+	note := focus
+	if len(ckpt.ManualEdits) > 0 && core.OneLine(ckpt.ManualEdits[0]) != "" {
+		note = core.OneLine(ckpt.ManualEdits[0])
+	}
+	if note == "" {
+		note = "checkpoint"
 	}
 	newBullet := fmt.Sprintf("- %s: %s", ckpt.ID, note)
+
+	if focus != "" && !has("## Focus") {
+		add("## Focus")
+	}
+	if !has("## Recent") {
+		add("## Recent (last 3 checkpoints)")
+	}
+	if len(ckpt.NextSteps) > 0 && !has("## Next steps") {
+		add("## Next steps")
+	}
 
 	for i, sec := range sections {
 		switch {
@@ -158,14 +218,14 @@ func updateActiveContext(bankDir string, ckpt *types.Checkpoint) {
 				}
 			}
 		case strings.HasPrefix(sec.heading, "## Focus"):
-			if ckpt.ActiveFocus != "" {
-				sec.body = []string{"", ckpt.ActiveFocus, ""}
+			if focus != "" {
+				sec.body = []string{"", focus, ""}
 			}
 		case strings.HasPrefix(sec.heading, "## Recent"):
 			var kept []string
 			for _, l := range sec.body {
 				t := strings.TrimSpace(l)
-				if strings.HasPrefix(t, "- ") && t != "- Initialized memory bank layout." && !strings.HasPrefix(t, "- "+ckpt.ID) {
+				if strings.HasPrefix(t, "- ") && t != "- Initialized memory bank layout." && !strings.HasPrefix(t, "- "+ckpt.ID+":") {
 					kept = append(kept, t)
 				}
 			}
@@ -179,7 +239,7 @@ func updateActiveContext(bankDir string, ckpt *types.Checkpoint) {
 			if len(ckpt.NextSteps) > 0 {
 				sec.body = []string{""}
 				for n, step := range ckpt.NextSteps {
-					sec.body = append(sec.body, fmt.Sprintf("%d. %s", n+1, step))
+					sec.body = append(sec.body, fmt.Sprintf("%d. %s", n+1, core.OneLine(step)))
 				}
 				sec.body = append(sec.body, "")
 			}
@@ -198,7 +258,11 @@ func updateActiveContext(bankDir string, ckpt *types.Checkpoint) {
 	for len(out) > 0 && out[len(out)-1] == "" {
 		out = out[:len(out)-1]
 	}
-	_ = core.WriteAtomic(path, []byte(strings.Join(out, "\n")+"\n"), 0644)
+	result := strings.Join(out, "\n") + "\n"
+	if crlf {
+		result = strings.ReplaceAll(result, "\n", "\r\n")
+	}
+	return core.WriteAtomic(path, []byte(result), 0644)
 }
 
 // LoadSnapshot reads a specific checkpoint snapshot from disk.
@@ -235,5 +299,23 @@ func ListSnapshots(bankDir string) ([]string, error) {
 			ids = append(ids, id)
 		}
 	}
+	// ckpt_<date>_<time>[-n]: order by timestamp, then numeric suffix.
+	sort.Slice(ids, func(i, j int) bool {
+		bi, ni := splitID(ids[i])
+		bj, nj := splitID(ids[j])
+		if bi != bj {
+			return bi < bj
+		}
+		return ni < nj
+	})
 	return ids, nil
+}
+
+func splitID(id string) (string, int) {
+	if i := strings.LastIndex(id, "-"); i >= 0 {
+		if n, err := strconv.Atoi(id[i+1:]); err == nil {
+			return id[:i], n
+		}
+	}
+	return id, 1
 }

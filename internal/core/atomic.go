@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // WriteAtomic writes data to targetPath in a crash-safe, atomic manner:
@@ -56,7 +57,13 @@ func WriteAtomic(targetPath string, data []byte, perm os.FileMode) error {
 	}
 
 	// Atomic rename to target path
-	if err := os.Rename(tmpPath, cleanPath); err != nil {
+	// Windows refuses to replace a file another process has open, so retry briefly.
+	err = os.Rename(tmpPath, cleanPath)
+	for attempt := 1; err != nil && attempt <= 20; attempt++ {
+		time.Sleep(time.Duration(attempt) * 5 * time.Millisecond)
+		err = os.Rename(tmpPath, cleanPath)
+	}
+	if err != nil {
 		return fmt.Errorf("atomic rename from %s to %s failed: %w", tmpPath, cleanPath, err)
 	}
 

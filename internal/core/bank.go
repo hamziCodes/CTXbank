@@ -103,60 +103,85 @@ All architecture and design decisions are logged here sequentially. This file is
 `,
 }
 
+// BankFiles lists the seven markdown files of a memory bank.
+var BankFiles = []string{
+	"projectbrief.md", "productContext.md", "systemPatterns.md", "techContext.md",
+	"decisionLog.md", "activeContext.md", "progress.md",
+}
+
+// DefaultTemplate returns the scaffold content written by InitBank.
+func DefaultTemplate(name string) string { return defaultTemplates[name] }
+
 // InitBank initializes a new memory-bank directory layout in the target workspace.
-// If force is false and memory-bank already exists, it returns an error to prevent clobbering.
+// Without force it only restores missing files and errors when none are missing.
 func InitBank(workspaceDir string, force bool) error {
+	_, err := InitBankWithBackup(workspaceDir, force)
+	return err
+}
+
+// InitBankWithBackup is InitBank, also returning the directory where a forced
+// reinit saved files it overwrote ("" when nothing needed saving).
+func InitBankWithBackup(workspaceDir string, force bool) (string, error) {
 	bankDir := filepath.Join(workspaceDir, MemoryBankDir)
-	stateDir := filepath.Join(bankDir, ".state")
-	ckptDir := filepath.Join(bankDir, CheckpointsDir)
 
 	if !force {
-		if _, err := os.Stat(bankDir); err == nil {
-			return fmt.Errorf("memory-bank already exists at %s; use force to reinitialize", bankDir)
-		}
-	}
-
-	if err := os.MkdirAll(ckptDir, 0755); err != nil {
-		return fmt.Errorf("failed to create checkpoints directory %s: %w", ckptDir, err)
-	}
-
-	// Scaffold markdown files
-	for filename, content := range defaultTemplates {
-		targetPath := filepath.Join(bankDir, filename)
-		if !force {
-			if _, err := os.Stat(targetPath); err == nil {
-				continue // Preserve existing file
+		missing := 0
+		for _, name := range BankFiles {
+			if _, err := os.Stat(filepath.Join(bankDir, name)); os.IsNotExist(err) {
+				missing++
 			}
 		}
-		if err := WriteAtomic(targetPath, []byte(content), 0644); err != nil {
-			return fmt.Errorf("failed to write %s: %w", targetPath, err)
+		if missing == 0 {
+			return "", fmt.Errorf("memory-bank already exists at %s; use --force to reinitialize (existing files are backed up)", bankDir)
 		}
 	}
 
-	// Create and populate initial manifest.json
-	manifest := LoadOrCreateManifest(bankDir)
-	initCkpt := fmt.Sprintf("ckpt_init_%s", time.Now().Format("20060102_150405"))
-
-	for filename := range defaultTemplates {
-		fullPath := filepath.Join(bankDir, filename)
-		hashStr, bytesCount, err := ComputeFileHash(fullPath)
-		if err != nil {
-			return fmt.Errorf("failed to compute initial hash for %s: %w", filename, err)
-		}
-		manifest.Files[filename] = types.FileMeta{
-			SHA256:         hashStr,
-			Bytes:          bytesCount,
-			LastCheckpoint: initCkpt,
-			UpdatedAt:      time.Now().UTC(),
-		}
+	ckptDir := filepath.Join(bankDir, CheckpointsDir)
+	if err := os.MkdirAll(ckptDir, 0755); err != nil {
+		return "", fmt.Errorf("failed to create checkpoints directory %s: %w", ckptDir, err)
 	}
 
-	if err := SaveManifest(bankDir, manifest); err != nil {
-		return fmt.Errorf("failed to save initial manifest: %w", err)
-	}
+	backupDir := ""
+	err := WithLock(bankDir, func() error {
+		initCkpt := fmt.Sprintf("ckpt_init_%s", time.Now().Format("20060102_150405"))
+		stamp := time.Now().Format("20060102_150405.000")
+		for _, name := range BankFiles {
+			target := filepath.Join(bankDir, name)
+			old, readErr := os.ReadFile(target)
+			if readErr == nil {
+				if !force || string(old) == defaultTemplates[name] {
+					continue
+				}
+				dir := filepath.Join(bankDir, StateDirname, "backups", stamp)
+				if err := WriteAtomic(filepath.Join(dir, name), old, 0644); err != nil {
+					return fmt.Errorf("failed to back up %s, nothing overwritten: %w", name, err)
+				}
+				backupDir = dir
+			}
+			if err := WriteAtomic(target, []byte(defaultTemplates[name]), 0644); err != nil {
+				return fmt.Errorf("failed to write %s: %w", target, err)
+			}
+		}
 
-	_ = stateDir
-	return nil
+		manifest := LoadOrCreateManifest(bankDir)
+		for _, name := range BankFiles {
+			hashStr, bytesCount, err := ComputeFileHash(filepath.Join(bankDir, name))
+			if err != nil {
+				return fmt.Errorf("failed to compute initial hash for %s: %w", name, err)
+			}
+			manifest.Files[name] = types.FileMeta{
+				SHA256:         hashStr,
+				Bytes:          bytesCount,
+				LastCheckpoint: initCkpt,
+				UpdatedAt:      time.Now().UTC(),
+			}
+		}
+		if err := SaveManifest(bankDir, manifest); err != nil {
+			return fmt.Errorf("failed to save initial manifest: %w", err)
+		}
+		return nil
+	})
+	return backupDir, err
 }
 
 // LoadOrCreateManifest attempts to load manifest.json, or creates a new instance.
