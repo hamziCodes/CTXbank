@@ -37,7 +37,7 @@ var Version = "dev"
 // writableMemoryFiles is the whitelist for /api/file/save: only the 7
 // Cline-compatible memory-bank files may be written through the dashboard.
 var writableMemoryFiles = map[string]bool{
-	"projectbrief.md":  true,
+	"projectbrief.md":   true,
 	"productContext.md": true,
 	"systemPatterns.md": true,
 	"techContext.md":    true,

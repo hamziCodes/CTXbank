@@ -9,7 +9,18 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    name: Test before release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - run: go test -race ./...
+
   build-release:
+    needs: test
     name: Build & Package (${{ matrix.target.os }}/${{ matrix.target.arch }})
     runs-on: ${{ matrix.target.runner }}
     strategy:

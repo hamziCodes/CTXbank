@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	MemoryBankDir = "memory-bank"
+	MemoryBankDir  = "memory-bank"
 	CheckpointsDir = ".state/checkpoints"
 )
 

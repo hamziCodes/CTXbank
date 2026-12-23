@@ -101,7 +101,6 @@ func TestUIServerAPIRoutes(t *testing.T) {
 	}
 }
 
-
 func TestRequireAuthMiddleware(t *testing.T) {
 	tempWorkspace := t.TempDir()
 	if err := core.InitBank(tempWorkspace, false); err != nil {

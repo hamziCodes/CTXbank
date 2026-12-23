@@ -8,6 +8,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
 export HOME="$WORK/fakehome"   # isolate the projects registry
 mkdir -p "$HOME"
+command -v cygpath >/dev/null && export USERPROFILE="$(cygpath -w "$HOME")"   # Windows reads this, not HOME
 PASS=0; FAIL=0
 
 ok()   { PASS=$((PASS+1)); echo "  PASS: $1"; }
@@ -75,7 +76,10 @@ T3=$("$CTX" token --regenerate | grep -oE "[0-9a-f]{32}" | head -1)
 [ -n "$T3" ] && [ "$T3" != "$T1" ] && ok "ctx token --regenerate rotates" || bad "regenerate failed"
 TOKEN="$T3"
 PERM=$(stat -c "%a" memory-bank/.state/dashboard_token 2>/dev/null || stat -f "%Lp" memory-bank/.state/dashboard_token)
-[ "$PERM" = "600" ] && ok "token file is 0600" || bad "token file perms $PERM"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) echo "  SKIP: token file mode (Unix only)" ;;
+  *) [ "$PERM" = "600" ] && ok "token file is 0600" || bad "token file perms $PERM" ;;
+esac
 
 echo "== Fix 5: dashboard auth (project token) =="
 PORT=$(python3 -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()")
