@@ -16,5 +16,5 @@ v0.3.0 fixes (data safety, MCP protocol, dashboard security) and the new website
 1. Roadmap: restore from checkpoint; rebuild the VS Code .vsix (prebuilt is 0.1.0).
 
 ## Open decisions
-- Keep or remove `docs/design-system/` (VERTEX toolkit, currently public under MIT).
+- Design system removed from main (2026-12-23); still in history and older tags.
 - Old commits are authored "Kai"; history not rewritten.

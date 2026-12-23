@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+- `docs/design-system/`, which CTXbank does not use.
+
 ## v0.3.1 — 2026-12-23
 
 ### Added
