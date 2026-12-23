@@ -21,7 +21,7 @@ A clear and concise description of what you expected to happen.
 **Environment (please complete the following information):**
 - OS: [e.g. Windows 11, macOS Sequoia, Ubuntu 22.04]
 - Go Version: [e.g. 1.23.0]
-- CTXbank Version: [e.g. 0.1.0]
+- CTXbank Version: [e.g. 0.3.1]
 
 **Additional Context**
 Add any other context, logs, or screenshots here.

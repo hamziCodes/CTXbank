@@ -1,9 +1,16 @@
 # CTXbank
 
-> **A local-first memory bank for AI coding assistants and the people who use them.**
->
-> Current release: **v0.3.0** — see [CHANGELOG.md](CHANGELOG.md) for what changed.
-> Plain markdown in your repo. No account, no cloud. Website: [ctxbank.hamzicodes.me](https://ctxbank.hamzicodes.me)
+**Your AI forgets. Your repo doesn't.**
+
+[![CI](https://github.com/hamziCodes/CTXbank/actions/workflows/ci.yml/badge.svg)](https://github.com/hamziCodes/CTXbank/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hamziCodes/CTXbank)](https://github.com/hamziCodes/CTXbank/releases/latest)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
+A local-first memory bank for AI coding sessions. Seven markdown files sit next to your code, and a fresh session reads them and carries on. No account, no cloud.
+
+[Website](https://ctxbank.hamzicodes.me) · [Install](#quickstart-under-60-seconds) · [Usage](#usage-example) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+[![The CTXbank notebook: one tab for each of the seven memory files](docs/images/notebook.png)](https://ctxbank.hamzicodes.me)
 
 ---
 
@@ -88,6 +95,35 @@ CTXbank will scan your dependencies, project structure, and exported functions, 
 
 ---
 
+## Usage example
+
+Save where you are before you stop:
+
+```bash
+ctx pause "Paging is half done on GET /notes" --focus "Add paging to GET /notes"
+```
+
+Next session, you or your agent run `ctx resume` (output from a small demo project, trimmed):
+
+```text
+=== CTXbank Pickup Brief ===
+
+Branch: master @ 803c0202 add notes endpoint
+Uncommitted: 3 file(s)
+   M main.go
+   M memory-bank/activeContext.md
+   M memory-bank/decisionLog.md
+Last checkpoint: ckpt_20261223_075227 (2026-12-23 12:52)
+
+# Active Context — updated ckpt_20261223_075227
+
+## Focus
+
+Add paging to GET /notes
+```
+
+---
+
 ## Everyday Commands Cheat Sheet
 
 | Command | What it does |
@@ -118,6 +154,9 @@ One dashboard per project, running entirely on your machine. Run a single comman
 ```bash
 ctx ui
 ```
+
+![The local dashboard showing the current focus, git state and line budget](docs/images/dashboard.png)
+
 This instantly boots a local web dashboard (served directly from the static binary on `http://localhost:4242`) with:
 - **Interactive SVG Architecture Graph:** Clickable nodes representing core components, test suites, and memory files with live line counts and status rings.
 - **Visual Memory Cards:** Live preview and tabbed editor for all 7 memory bank files with real-time budget meter warning before hitting line limits.
@@ -173,6 +212,16 @@ Install `ctx` so it is on your `PATH`, then add this to the MCP configuration of
 - `.state/` holds local tokens, checkpoints and backups, and ignores itself in git.
 
 ---
+
+## Project status and limits
+
+- Restoring from a checkpoint is not built yet. Checkpoints are a record, not a rollback.
+- The prebuilt VS Code `.vsix` is version 0.1.0.
+- The binaries are not code-signed. The install scripts check SHA-256 sums from the same release.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 MIT License. Free and open source for individual developers and teams.

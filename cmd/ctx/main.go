@@ -28,7 +28,7 @@ import (
 // Version is the binary version string. Release builds override it via:
 //
 //	go build -ldflags "-X main.Version=<tag>" ./cmd/ctx
-var Version = "0.3.0"
+var Version = "0.3.1"
 
 // Release builds inject the git tag ("v0.3.0"); print it without a doubled "v".
 func init() { Version = strings.TrimPrefix(Version, "v") }

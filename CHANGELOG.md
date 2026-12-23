@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.1 — 2026-12-23
+
+### Added
+- `SECURITY.md`, a code of conduct, and screenshots and a usage example in the README.
+- CI checks formatting and vet, runs the end-to-end script on Linux, and tries
+  both install scripts on Linux, macOS and Windows. Releases run tests first.
+
+### Fixed
+- `scripts/e2e-verify.sh` wrote to the real project registry on Windows.
+
+### Removed
+- Internal planning notes and a generated prompt file that held a local path.
+
 ## v0.3.0 — 2026-12-22
 
 Findings from a full hands-on audit: data loss, two dashboard security holes,

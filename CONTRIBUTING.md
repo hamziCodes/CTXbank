@@ -33,7 +33,6 @@ go test -v -race ./...
 
 # Build binaries
 go build -ldflags="-s -w" -o ./bin/ctx.exe ./cmd/ctx
-go build -ldflags="-s -w" -o ./bin/ctx-mcp.exe ./cmd/ctx-mcp
 ```
 
 ---
@@ -42,8 +41,7 @@ go build -ldflags="-s -w" -o ./bin/ctx-mcp.exe ./cmd/ctx-mcp
 
 ```text
 ├── cmd/
-│   ├── ctx/          # Main CLI entrypoint (init, status, pause, resume, audit, ingest, list)
-│   └── ctx-mcp/      # Standalone Model Context Protocol (MCP) server
+│   └── ctx/          # CLI entrypoint; `ctx serve --mcp` runs the MCP server
 ├── internal/
 │   ├── audit/        # 4-stage brownfield reconnaissance engine
 │   ├── checkpoint/   # Deterministic state snapshots
@@ -79,6 +77,7 @@ git checkout -b fix/your-bug-fix
   ```bash
   go test -v -race ./...
   ```
+- CI also runs `gofmt -l .`, `go vet ./...` and, on Linux, `bash scripts/e2e-verify.sh`.
 - Check memory bank line budgets:
   ```bash
   ./bin/ctx.exe lint-memory

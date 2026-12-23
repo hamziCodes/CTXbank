@@ -7,9 +7,6 @@ Command-line binary targets and entrypoint wiring.
 ### CLI / Application Entrypoints (`cmd/ctx`)
 Command-line binary targets and entrypoint wiring.
 
-### CLI / Application Entrypoints (`cmd/ctx-mcp`)
-Command-line binary targets and entrypoint wiring.
-
 ### Core Domain Engine (`internal/core`)
 Deterministic domain logic, atomic storage, and invariant enforcement.
 
@@ -24,7 +21,6 @@ TTY formatting, status card views, and interactive Bubbletea UI.
 
 ## Core Entrypoints & Symbols
 - **entrypoint** (`cmd/ctx/main.go`:30) — `main`
-- **entrypoint** (`cmd/ctx-mcp/main.go`:12) — `main`
 - **entrypoint** (`internal/audit/audit_test.go`:60) — `main`
 - **route** (`internal/ui/server.go`:71) — `HandleFunc /api/status`
 - **route** (`internal/ui/server.go`:72) — `HandleFunc /api/files`
